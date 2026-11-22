@@ -2,11 +2,16 @@
 import Base from '../layouts/Base.astro';
 import Win from './Win.astro';
 import { content, profile, skills, type Lang } from '../i18n';
+import { getLatestVideos } from '../lib/youtube';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const c = content[lang];
-const sections = ['about', 'experience', 'projects', 'skills', 'contact'] as const;
+const sections = ['about', 'experience', 'projects', 'skills', 'beyond', 'contact'] as const;
+// Baked in at build time so the section renders instantly; the browser refreshes it from /api/youtube.
+const videos = await getLatestVideos(3);
+const fmtDate = (iso: string) =>
+  new Date(iso).toLocaleDateString(c.beyond.locale, { day: 'numeric', month: 'short', year: 'numeric' });
 const hotspots = [
   { key: 'monitor', href: '#about' },
   { key: 'drone', href: '#skills' },
@@ -45,6 +50,8 @@ const home = lang === 'tr' ? '/' : '/en/';
     <div class="menu-foot">
       <a href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
       <a href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
+      <a href={profile.youtube} target="_blank" rel="noopener">YouTube ↗</a>
+      <a href={profile.instagram} target="_blank" rel="noopener">Instagram ↗</a>
     </div>
   </div>
 
@@ -154,6 +161,56 @@ const home = lang === 'tr' ? '/' : '/en/';
         </Win>
       </section>
 
+      <!-- BEYOND CODE -->
+      <section id="beyond" class="sec">
+        <Win title={c.beyond.file} wide>
+          <h2>{c.beyond.heading}</h2>
+          <p class="beyond-intro">{c.beyond.text}</p>
+          <div class="beyond">
+            <div class="yt">
+              <div class="social-head">
+                <span class="social-icon yt-icon" aria-hidden="true">
+                  <svg viewBox="0 0 16 12" shape-rendering="crispEdges"><path fill="#fff" d="M6 3h1v1h1v1h1v1h1v1H9v1H8v1H7v1H6z"/></svg>
+                </span>
+                <div>
+                  <h3>YouTube</h3>
+                  <a class="handle" href={profile.youtube} target="_blank" rel="noopener">{profile.youtubeHandle}</a>
+                </div>
+                <a class="btn btn-light btn-sm" href={profile.youtube} target="_blank" rel="noopener">{c.beyond.channelCta} ↗</a>
+              </div>
+              <p class="videos-label">{c.beyond.latest}</p>
+              <ul class="videos" data-videos data-locale={c.beyond.locale}>
+                {videos.map((v) => (
+                  <li>
+                    <a class="video" href={v.url} target="_blank" rel="noopener">
+                      <span class="video-thumb">
+                        <img src={v.thumb} alt="" width="480" height="360" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+                        <span class="play" aria-hidden="true"></span>
+                      </span>
+                      <span class="video-title">{v.title}</span>
+                      <time datetime={v.published}>{fmtDate(v.published)}</time>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p class="videos-empty" data-videos-empty hidden={videos.length > 0}>
+                <a href={profile.youtube} target="_blank" rel="noopener">{c.beyond.empty}</a>
+              </p>
+            </div>
+
+            <aside class="ig">
+              <span class="social-icon ig-icon" aria-hidden="true">
+                <svg viewBox="0 0 16 16" shape-rendering="crispEdges"><path fill="#fff" d="M3 2h10v1h1v10h-1v1H3v-1H2V3h1zm0 2v8h1v1h8v-1h1V4h-1V3H4v1zm4 1h2v1h1v1h1v2h-1v1H9v1H7v-1H6V9H5V7h1V6h1zm0 2v2h2V7zm4-3h1v1h-1z"/></svg>
+              </span>
+              <h3>Instagram</h3>
+              <a class="handle" href={profile.instagram} target="_blank" rel="noopener">{profile.instagramHandle}</a>
+              <p>{c.beyond.igText}</p>
+              <a class="btn" href={profile.instagram} target="_blank" rel="noopener">{c.beyond.igCta} ↗</a>
+            </aside>
+          </div>
+        </Win>
+      </section>
+
       <!-- CONTACT -->
       <section id="contact" class="sec">
         <Win title={c.contact.file}>
@@ -170,6 +227,8 @@ const home = lang === 'tr' ? '/' : '/en/';
                 <a class="btn" data-email-send href="#contact">{c.contact.send}</a>
                 <a class="btn btn-light" href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
                 <a class="btn btn-light" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
+                <a class="btn btn-light" href={profile.youtube} target="_blank" rel="noopener">YouTube ↗</a>
+                <a class="btn btn-light" href={profile.instagram} target="_blank" rel="noopener">Instagram ↗</a>
               </div>
             </div>
           </div>
