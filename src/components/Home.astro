@@ -1,0 +1,189 @@
+---
+import Base from '../layouts/Base.astro';
+import Win from './Win.astro';
+import { content, profile, skills, type Lang } from '../i18n';
+
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const c = content[lang];
+const sections = ['about', 'experience', 'projects', 'skills', 'contact'] as const;
+const hotspots = [
+  { key: 'monitor', href: '#about' },
+  { key: 'drone', href: '#skills' },
+  { key: 'trophy', href: '#experience' },
+  { key: 'printer', href: '#projects' },
+] as const;
+const home = lang === 'tr' ? '/' : '/en/';
+---
+<Base lang={lang}>
+  <a class="skip" href="#about">{lang === 'tr' ? 'İçeriğe geç' : 'Skip to content'}</a>
+
+  <header class="topbar">
+    <a class="badge" href={home} aria-label={profile.name}>
+      <canvas class="px badge-avatar" data-avatar="head" aria-hidden="true"></canvas>
+      <span class="badge-text">
+        <b>{profile.shortName}</b>
+        <small>{c.badge.role}</small>      </span>
+    </a>
+    <div class="topbar-actions">
+      <a class="sq-btn" href={c.langSwitch.href} aria-label={c.langSwitch.aria} hreflang={lang === 'tr' ? 'en' : 'tr'}>{c.langSwitch.label}</a>
+      <button class="sq-btn" type="button" data-menu-open aria-label={c.menu.open} aria-expanded="false" aria-controls="menu">
+        <span class="burger" aria-hidden="true"><i></i><i></i><i></i></span>
+      </button>
+    </div>
+  </header>
+
+  <div class="menu" id="menu" data-menu hidden>
+    <button class="sq-btn menu-close" type="button" data-menu-close aria-label={c.menu.close}>✕</button>
+    <nav aria-label="Primary">
+      <ol>
+        {sections.map((s, i) => (
+          <li><a href={`#${s}`} data-menu-link><span>0{i + 1}</span>{c.nav[s]}</a></li>
+        ))}
+      </ol>
+    </nav>
+    <div class="menu-foot">
+      <a href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
+      <a href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
+    </div>
+  </div>
+
+  <main>
+    <section class="hero" data-hero>
+      <div class="stage">
+        <div class="stage-zoom" data-zoom>
+          <canvas class="px scene" data-scene role="img" aria-label={c.hero.sceneLabel}></canvas>
+          <canvas class="px hero-avatar" data-hero-avatar aria-hidden="true"></canvas>
+          {hotspots.map((h) => (
+            <a class="hotspot" href={h.href} data-hotspot={h.key}>
+              <span class="hotspot-label">{c.hero.hotspots[h.key]}</span>
+            </a>
+          ))}
+        </div>
+        <div class="bubble" data-bubble>
+          <h1>{c.hero.greeting}</h1>
+          <p>{c.hero.text}</p>
+          <p class="bubble-hint">{c.hero.hint}</p>
+        </div>
+        <div class="scroll-hint" data-scroll-hint aria-hidden="true">{c.hero.scroll} <span>▼</span></div>
+        <div class="stage-fade" data-fade></div>
+      </div>
+    </section>
+
+    <div class="desktop">
+      <!-- ABOUT -->
+      <section id="about" class="sec">
+        <Win title={c.about.file}>
+          <div class="about">
+            <div>
+              <h2>{c.about.heading}</h2>
+              {c.about.paragraphs.map((p) => <p>{p}</p>)}
+            </div>
+            <dl class="facts">
+              {c.about.facts.map((f) => (
+                <div><dt>{f.k}</dt><dd>{f.v}</dd></div>
+              ))}
+            </dl>
+          </div>
+        </Win>
+      </section>
+
+      <!-- EXPERIENCE -->
+      <section id="experience" class="sec">
+        <Win title={c.experience.file}>
+          <h2>{c.experience.heading}</h2>
+          <ol class="xp">
+            {c.experience.items.map((e) => (
+              <li class:list={['xp-item', { current: 'current' in e && e.current }]}>
+                <div class="xp-period">
+                  {'current' in e && e.current && <span class="chip chip-now">{c.experience.now}</span>}
+                  <span>{e.period}</span>
+                </div>
+                <div>
+                  <h3>{e.role}</h3>
+                  <p class="xp-org">{e.org}</p>
+                  <p>{e.text}</p>
+                  <ul class="tags">{e.tags.map((t) => <li>{t}</li>)}</ul>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </Win>
+      </section>
+
+      <!-- PROJECTS -->
+      <section id="projects" class="sec">
+        <Win title={c.projects.file} wide>
+          <h2>{c.projects.heading}</h2>
+          <div class="projects">
+            {c.projects.items.map((p) => (
+              <article class="card" id={p.id}>
+                <div class="thumb">
+                  <canvas class="px" data-thumb={p.thumb} aria-hidden="true"></canvas>
+                </div>
+                <div class="card-body">
+                  <p class="card-meta">
+                    <span class:list={['status', { live: p.ongoing }]}>{p.ongoing ? c.projects.ongoing : c.projects.done}</span>
+                    <span class="period">{p.period}</span>
+                  </p>
+                  <h3>{p.name}</h3>
+                  <p class="card-role">{p.role}</p>
+                  <p><strong>{c.projects.problemLabel}:</strong> {p.problem}</p>
+                  <p><strong>{c.projects.solutionLabel}:</strong> {p.solution}</p>
+                  <ul class="tags">{p.tags.map((t) => <li>{t}</li>)}</ul>
+                </div>
+              </article>
+            ))}
+          </div>
+          <p class="note">{c.projects.note}</p>
+        </Win>
+      </section>
+
+      <!-- SKILLS -->
+      <section id="skills" class="sec">
+        <Win title={c.skills.file}>
+          <h2>{c.skills.heading}</h2>
+          <div class="inv">
+            {skills.map((g) => (
+              <div class="inv-group">
+                <h3>{c.skills.groups[g.key]}</h3>
+                <ul>{g.items.map((s) => <li>{s}</li>)}</ul>
+              </div>
+            ))}
+          </div>
+        </Win>
+      </section>
+
+      <!-- CONTACT -->
+      <section id="contact" class="sec">
+        <Win title={c.contact.file}>
+          <div class="contact">
+            <canvas class="px contact-avatar" data-avatar="full" aria-hidden="true"></canvas>
+            <div class="speech" data-email data-u={profile.emailUser} data-d={profile.emailDomain}>
+              <h2>{c.contact.heading}</h2>
+              <p>{c.contact.text}</p>
+              <div class="email-row">
+                <a class="email" data-email-link href="#contact"><span data-email-text>{profile.emailUser} [at] {profile.emailDomain}</span></a>
+                <button class="btn btn-light" type="button" data-email-copy data-copy={c.contact.copy} data-copied={c.contact.copied}>{c.contact.copy}</button>
+              </div>
+              <div class="links">
+                <a class="btn" data-email-send href="#contact">{c.contact.send}</a>
+                <a class="btn btn-light" href={profile.github} target="_blank" rel="noopener">GitHub ↗</a>
+                <a class="btn btn-light" href={profile.linkedin} target="_blank" rel="noopener">LinkedIn ↗</a>
+              </div>
+            </div>
+          </div>
+        </Win>
+      </section>
+
+      <footer class="footer">
+        <span>© {new Date().getFullYear()} {profile.name}</span>
+      </footer>
+    </div>
+  </main>
+
+  <script>
+    import '../scripts/scene';
+    import '../scripts/main';
+  </script>
+</Base>

@@ -1,0 +1,14 @@
+---
+// A retro OS-style window used to frame each section.
+interface Props { title: string; wide?: boolean }
+const { title, wide = false } = Astro.props;
+---
+<div class:list={['win', 'reveal', { 'win-wide': wide }]}>
+  <div class="win-bar">
+    <span class="win-title">{title}</span>
+    <span class="win-ctrls" aria-hidden="true"><i>_</i><i>□</i><i>×</i></span>
+  </div>
+  <div class="win-body">
+    <slot />
+  </div>
+</div>
