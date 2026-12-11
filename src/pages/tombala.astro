@@ -1,0 +1,137 @@
+---
+import Base from '../layouts/Base.astro';
+import { AVATARS, EMOJIS } from '../lib/tombala/shared';
+import '../styles/tombala.css';
+
+const page = {
+  title: 'Köy Meydanı Tombalası',
+  description: 'Karlı köy meydanında bir oda kur ve arkadaşlarınla tombala oyna.',
+  path: '/tombala',
+};
+---
+<Base lang="tr" page={page}>
+  <main class="tombala" id="tombala">
+    <header class="winter-header">
+      <a class="btn btn-light" href="/">← Çalışma odası</a>
+      <span data-room-badge hidden></span>
+    </header>
+
+    <section class="village" aria-labelledby="winter-title">
+      <canvas class="px village-art" data-village aria-hidden="true"></canvas>
+      <div class="village-title"><h1 id="winter-title">Köy Meydanı<br />Tombalası</h1></div>
+      <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular"></ul>
+    </section>
+
+    <p class="winter-message" data-message role="status" hidden></p>
+    <noscript><p class="winter-message">Tombala oynamak için JavaScript’i aç.</p></noscript>
+
+    <section class="winter-panel entry-panel" data-entry aria-labelledby="entry-title">
+      <div class="winter-panel-title"><h2 id="entry-title">Meydana katıl</h2></div>
+      <form class="winter-content entry-form" data-entry-form>
+        <label>Takma ad <input name="name" maxlength="40" required autocomplete="nickname" placeholder="Takma adını yaz" /></label>
+        <fieldset class="avatar-choices">
+          <legend>Avatarın</legend>
+          <div>
+            {AVATARS.map((avatar, index) => (
+              <label><input type="radio" name="avatar" value={index} checked={index === 0} />
+                <span data-avatar-choice={index}>{avatar.name}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div class="entry-actions">
+          <div>
+            <label>Oyun modu
+              <select name="mode">
+                <option value="assisted">Yardımlı</option>
+                <option value="manual">Yardımsız</option>
+              </select>
+            </label>
+            <button class="btn" type="submit" value="create">Oda kur</button>
+          </div>
+          <div>
+            <label>Oda kodu <input name="code" maxlength="8" autocomplete="off" spellcheck="false" placeholder="8 karakterli kod" /></label>
+            <button class="btn btn-light" type="submit" value="join">Odaya katıl</button>
+          </div>
+        </div>
+      </form>
+    </section>
+
+    <div class="room" data-room hidden>
+      <section class="winter-panel room-controls" aria-labelledby="room-title">
+        <div class="winter-panel-title">
+          <h2 id="room-title" data-room-title>Oda</h2>
+          <span data-room-summary></span>
+        </div>
+        <div class="winter-content">
+          <div class="winter-actions">
+            <button class="btn btn-light" type="button" data-action="invite">Daveti kopyala</button>
+            <a class="btn btn-light" href="/tombala">Oda değiştir</a>
+            <div class="reaction-buttons" aria-label="Tepkiler">
+              {EMOJIS.map((emoji, index) => (
+                <button class="btn btn-light" type="button" title={emoji.label} aria-label={emoji.label}
+                  data-action="emoji" data-value={emoji.key} data-emoji={index}>{emoji.label}</button>
+              ))}
+            </div>
+          </div>
+          <p class="winter-note" data-room-note></p>
+          <div class="winter-actions" data-host-tools hidden>
+            <label data-mode-control>Oyun modu
+              <select data-mode>
+                <option value="assisted">Yardımlı</option>
+                <option value="manual">Yardımsız</option>
+              </select>
+            </label>
+            <label data-transfer-control>Moderatörlüğü devret
+              <select data-transfer></select>
+            </label>
+            <button class="btn btn-light" data-action="transfer" type="button">Devret</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="winter-panel personal-panel" aria-labelledby="card-title">
+        <div class="winter-panel-title"><h2 id="card-title">Kartın</h2><span data-card-id></span></div>
+        <div class="winter-content">
+          <p class="winter-note" data-card-note></p>
+          <div data-card></div>
+          <div class="winter-actions" data-lobby-actions hidden>
+            <button class="btn btn-light" data-action="random" type="button">Rastgele kart al</button>
+            <button class="btn btn-light" data-action="pool" type="button" aria-controls="card-pool" aria-expanded="false">Boştaki kartlardan seç</button>
+            <button class="btn btn-light" data-action="ready" type="button">Hazırım</button>
+            <button class="btn" data-action="start" type="button">Turu başlat</button>
+          </div>
+          <div class="card-pool" id="card-pool" data-pool hidden></div>
+        </div>
+      </section>
+
+      <section class="winter-panel stone-panel" data-stones hidden aria-labelledby="stone-title">
+        <div class="winter-panel-title"><h2 id="stone-title">Taş torbası</h2><span data-remaining></span></div>
+        <div class="winter-content">
+          <div class="stone-controls">
+            <div class="last-stone"><span>Son taş</span><strong data-last aria-live="polite">–</strong></div>
+            <button class="btn" data-action="draw" type="button">Taş çek</button>
+          </div>
+          <div class="stone-board" data-board aria-label="1–90 taş panosu"></div>
+          <h3>Çekiliş geçmişi</h3>
+          <p class="stone-history" data-history></p>
+          <ul class="stage-winners" data-stage-winners aria-label="Çinko ve tombala kazananları"></ul>
+        </div>
+      </section>
+
+      <section class="winter-panel results-panel" data-results hidden aria-labelledby="results-title">
+        <div class="winter-panel-title"><h2 id="results-title">Tur sonucu</h2></div>
+        <div class="winter-content">
+          <div class="podium" data-podium></div>
+          <div class="winter-actions">
+            <button class="btn btn-light" data-action="png" type="button">Sonucu PNG indir</button>
+            <button class="btn" data-action="next" type="button">Yeni tur</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="winter-floats" data-floats aria-hidden="true"></div>
+  </main>
+  <script>import '../scripts/tombala';</script>
+</Base>

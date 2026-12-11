@@ -1,0 +1,400 @@
+import { EMOJIS, STAGES, type Card, type RoomView } from '../lib/tombala/shared';
+import { avatarCanvas, emojiCanvas, winterVillage } from './winter-art';
+import { PODIUM, podiumImage } from './tombala-podium';
+
+const root = document.querySelector<HTMLElement>('#tombala')!;
+const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+const form = find<HTMLFormElement>('[data-entry-form]');
+const entry = find('[data-entry]');
+const roomPanel = find('[data-room]');
+const message = find('[data-message]');
+const mode = find<HTMLSelectElement>('[data-mode]');
+const transfer = find<HTMLSelectElement>('[data-transfer]');
+const pool = find('[data-pool]');
+const button = (action: string) => find<HTMLButtonElement>('[data-action="' + action + '"]');
+const initialCode = (new URL(location.href).searchParams.get('oda') ?? '').toUpperCase();
+const codeField = form.elements.namedItem('code') as HTMLInputElement;
+
+const ts = (code: string) => 'tombala-session:' + code;
+const remembered = new Map<string, string>();
+function stored(key: string) {
+  try { return localStorage.getItem(key) ?? remembered.get(key); }
+  catch { return remembered.get(key); }
+}
+function save(key: string, value: string) {
+  remembered.set(key, value);
+  try { localStorage.setItem(key, value); } catch { /* The active page can still play. */ }
+}
+function createToken() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(32)), n => n.toString(16).padStart(2, '0')).join('');
+}
+
+const elem = <K extends keyof HTMLElementTagNameMap>(tag: K, text?: string) => {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  return node;
+};
+const setText = (selector: string, text: string) => {
+  const element = find(selector);
+  if (element.textContent !== text) element.textContent = text;
+};
+const keys = new Map<string, string>();
+function refreshPart(key: string, data: unknown, draw: () => void) {
+  const signature = JSON.stringify(data);
+  if (keys.get(key) === signature) return;
+  keys.set(key, signature);
+  draw();
+}
+
+let room: RoomView | null = null;
+let code = initialCode;
+let token = stored(ts(code)) ?? '';
+let browsing = false;
+let inAction = false;
+let syncing: Promise<void> | null = null;
+let reconnecting = false;
+let resume = !!(code && token);
+let lastEvent: number | null = null;
+let lane = 0;
+let preferStart = false;
+
+winterVillage(find<HTMLCanvasElement>('[data-village]'));
+root.querySelectorAll<HTMLElement>('[data-avatar-choice]').forEach(node => {
+  node.prepend(avatarCanvas(Number(node.dataset.avatarChoice)));
+});
+root.querySelectorAll<HTMLElement>('[data-emoji]').forEach(node => {
+  node.replaceChildren(emojiCanvas(Number(node.dataset.emoji)));
+});
+codeField.value = initialCode;
+
+function notice(text = '', error = false) {
+  message.textContent = text;
+  message.hidden = !text;
+  message.classList.toggle('error', error);
+}
+
+class RequestError extends Error {
+  constructor(message: string, public status: number) { super(message); }
+}
+
+async function request(action: string, input: Record<string, unknown> = {}) {
+  const response = await fetch('/api/tombala', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+    body: JSON.stringify({ action, code, round: room?.round, pool: browsing, ...input }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.headers.get('content-type')?.includes('application/json')) {
+    throw new RequestError('Odaya şu anda ulaşılamıyor. Tekrar dene.', 503);
+  }
+  const data = await response.json();
+  if (!response.ok) throw new RequestError(data.error, response.status);
+  const next: RoomView = data;
+  if (room && next.revision < room.revision) return;
+  if (reconnecting) notice();
+  reconnecting = false;
+  room = next;
+  render(next);
+}
+
+function cardGrid(card: Card, game?: RoomView) {
+  const grid = elem('span');
+  grid.className = 'card-grid';
+  for (const value of card.rows.flat()) {
+    const marked = !!game?.marks.includes(value);
+    const available = !!game && !!value && !game.assisted && !marked && game.drawn.includes(value);
+    const cell = available ? elem('button', String(value)) : elem('span', value ? String(value) : undefined);
+    if (!value) cell.className = 'blank';
+    if (marked) { cell.className = 'marked'; cell.setAttribute('aria-label', value + ' kapalı'); }
+    if (cell instanceof HTMLButtonElement) {
+      cell.type = 'button';
+      cell.className = 'available';
+      cell.dataset.action = 'mark';
+      cell.dataset.value = String(value);
+      cell.setAttribute('aria-label', value + ' sayısını kapat');
+    }
+    grid.append(cell);
+  }
+  return grid;
+}
+
+function renderPlayers(current: RoomView) {
+  refreshPart('players', [current.players, current.hostId, current.phase], () => {
+    const villagers = current.players.map(player => {
+      const item = elem('li');
+      item.classList.toggle('offline', !player.online);
+      const title = player.id === current.hostId ? ' · Moderatör' : '';
+      const state = !player.online ? ' · Bağlantı kesildi'
+        : current.phase === 'lobby' ? (player.ready ? ' · Hazır' : ' · Bekliyor')
+        : player.hasCard ? '' : ' · İzleyici';
+      item.title = player.name + title + state;
+      const nickname = elem('b', player.name + (title ? ' ★' : '') + (current.phase === 'lobby' && player.ready ? ' ✓' : ''));
+      nickname.setAttribute('aria-label', item.title);
+      item.append(nickname, avatarCanvas(player.avatar));
+      return item;
+    });
+    find('[data-villagers]').replaceChildren(...villagers);
+  });
+  const candidates = current.players.filter(player => player.online && player.id !== current.me);
+  refreshPart('transfer', candidates.map(({ id, name }) => [id, name]), () => {
+    const selected = transfer.value;
+    transfer.replaceChildren(...candidates.map(player => new Option(player.name, player.id)));
+    if (candidates.some(player => player.id === selected)) transfer.value = selected;
+  });
+  return candidates.length > 0;
+}
+
+function renderBoard(current: RoomView) {
+  refreshPart('stones', current.drawn, () => {
+    const last = current.drawn.at(-1);
+    setText('[data-last]', last ? String(last) : '–');
+    setText('[data-remaining]', (90 - current.drawn.length) + ' taş kaldı');
+    setText('[data-history]', current.drawn.length ? current.drawn.join(' · ') : 'Henüz taş çekilmedi.');
+    const stones = new Set(current.drawn);
+    find('[data-board]').replaceChildren(...Array.from({ length: 90 }, (_, index) => {
+      const n = index + 1;
+      const stone = elem('span', String(n));
+      if (stones.has(n)) {
+        stone.className = last === n ? 'latest' : 'drawn';
+        stone.setAttribute('aria-label', n + (last === n ? ', son taş' : ', çekildi'));
+      }
+      return stone;
+    }));
+  });
+  refreshPart('stage-winners', current.winners, () => {
+    find('[data-stage-winners]').replaceChildren(...current.winners.flatMap((winners, index) =>
+      winners.length ? [elem('li', STAGES[index] + ' ' + winners.map(person => person.name).join(', '))] : []));
+    find('[data-podium]').replaceChildren(...PODIUM.map(({ stage, place, height, color }) => {
+      const step = elem('div');
+      step.className = 'podium-step';
+      step.style.setProperty('--height', height + 'px');
+      step.style.setProperty('--step-color', color);
+      const names = elem('ul');
+      current.winners[stage].forEach(winner => {
+        const name = elem('li');
+        name.append(avatarCanvas(winner.avatar), elem('span', winner.name));
+        names.append(name);
+      });
+      step.append(names, elem('strong', place + '. ' + STAGES[stage]));
+      return step;
+    }));
+  });
+}
+
+function showEvents(current: RoomView) {
+  if (lastEvent === null) {
+    let previous = NaN;
+    try { previous = Number(sessionStorage.getItem('tombala-events:' + current.code) ?? NaN); } catch { /* optional */ }
+    lastEvent = Number.isFinite(previous) && previous <= current.eventId ? previous : current.eventId;
+  }
+  for (const event of current.events) {
+    if (event.id <= lastEvent) continue;
+    const float = elem('div');
+    const emoji = EMOJIS.findIndex(option => option.key === event.label);
+    float.className = 'winter-float';
+    float.style.setProperty('--lane', (6 + (lane++ * 19) % 63) + '%');
+    float.append(avatarCanvas(event.player.avatar), elem('span', event.player.name),
+      emoji < 0 ? elem('strong', event.label) : emojiCanvas(emoji));
+    find('[data-floats]').append(float);
+    setTimeout(() => float.remove(), 3_750);
+  }
+  lastEvent = current.eventId;
+  try { sessionStorage.setItem('tombala-events:' + current.code, String(lastEvent)); } catch { /* optional */ }
+}
+
+function render(current: RoomView) {
+  const lobby = current.phase === 'lobby';
+  const host = current.hostId === current.me;
+  const me = current.players.find(player => player.id === current.me)!;
+  const ready = current.players.filter(player => player.online).every(player => player.ready);
+  if (!lobby) browsing = false;
+  const candidates = renderPlayers(current);
+  entry.hidden = true;
+  roomPanel.hidden = false;
+  find('[data-room-badge]').hidden = false;
+  setText('[data-room-badge]', 'Oda ' + current.code);
+  setText('[data-room-title]', (lobby ? 'Lobi' : 'Oyun') + ' · Tur ' + current.round);
+  setText('[data-room-summary]', current.players.filter(player => player.online).length + '/20 bağlı · ' +
+    (current.assisted ? 'Yardımlı' : 'Yardımsız'));
+  const moderator = current.players.find(player => player.id === current.hostId)!;
+  const hostStatus = current.hostOnline ? 'Moderatör ' + moderator.name + '.'
+    : 'Moderatörün bağlantısı kesildi. Dönmezse yetki devredilecek.';
+  setText('[data-room-note]', hostStatus + (lobby ? ' Bağlı herkes kartını seçip hazır olduğunda tur başlayabilir.' : ''));
+  find('[data-host-tools]').hidden = !host || (!lobby && !candidates);
+  find('[data-mode-control]').hidden = !lobby;
+  if (document.activeElement !== mode) mode.value = current.assisted ? 'assisted' : 'manual';
+  find('[data-transfer-control]').hidden = !candidates;
+  button('transfer').hidden = !candidates;
+
+  find('[data-lobby-actions]').hidden = !lobby;
+  button('ready').disabled = !current.card;
+  button('ready').textContent = me.ready ? 'Hazır değilim' : 'Hazırım';
+  button('ready').setAttribute('aria-pressed', String(me.ready));
+  button('start').hidden = !host;
+  button('start').disabled = !ready;
+  button('pool').setAttribute('aria-expanded', String(browsing));
+  pool.hidden = !browsing;
+  setText('[data-card-id]', current.card ? 'Kart ' + current.card.id : '');
+  setText('[data-card-note]', lobby
+    ? (current.card ? 'Tur başlamadan kartını değiştirebilirsin.' : 'Havuzdan bir kart seç veya rastgele kart al.')
+    : !current.card ? 'Bu turu izliyorsun. Yeni turda kart seçebilirsin.'
+    : current.assisted ? 'Çekilen sayılar otomatik kapanır.' : 'Çekilen sayıları dokunarak kapat.');
+  refreshPart('personal', [current.card, current.marks, current.assisted, lobby, lobby ? [] : current.drawn], () => {
+    find('[data-card]').replaceChildren(...(current.card ? [cardGrid(current.card, current)] : []));
+  });
+  refreshPart('pool', [browsing, current.round, current.pool], () => {
+    pool.replaceChildren();
+    if (!browsing) return;
+    if (!current.pool?.length) {
+      pool.append(elem('p', current.pool ? 'Havuzda boş kart yok.' : 'Kartlar yükleniyor…'));
+      return;
+    }
+    for (const card of current.pool) {
+      const choice = elem('button', 'Kart ' + card.id);
+      choice.className = 'card-choice';
+      choice.type = 'button';
+      choice.dataset.action = 'pick';
+      choice.dataset.value = String(card.id);
+      choice.append(cardGrid(card));
+      pool.append(choice);
+    }
+  });
+
+  find('[data-stones]').hidden = lobby;
+  find('[data-results]').hidden = current.phase !== 'results';
+  button('draw').hidden = !host || current.phase !== 'playing';
+  button('next').hidden = !host;
+  renderBoard(current);
+  showEvents(current);
+  if (preferStart && !lobby) {
+    preferStart = false;
+    find('[data-stones]').scrollIntoView({ block: 'nearest' });
+  }
+}
+
+function connectionError(error: unknown, recovery: boolean) {
+  if (error instanceof RequestError && [401, 404].includes(error.status) && recovery) {
+    resume = false;
+    room = null;
+    roomPanel.hidden = true;
+    find('[data-room-badge]').hidden = true;
+    find('[data-villagers]').replaceChildren();
+    entry.hidden = false;
+  }
+  const unavailable = !(error instanceof RequestError) || error.status >= 500;
+  reconnecting = unavailable && resume;
+  notice(error instanceof RequestError ? error.message :
+    (recovery ? 'Bağlantı kesildi. Odaya yeniden bağlanılıyor…' : 'Bağlantı kurulamadı. Tekrar dene.'), true);
+}
+function sync() {
+  if (!resume || inAction || syncing) return;
+  syncing = request('sync').catch(error => connectionError(error, true)).finally(() => { syncing = null; });
+}
+setInterval(sync, 1_700);
+window.addEventListener('online', sync);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) sync(); });
+if (resume) sync();
+
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (inAction) return;
+  inAction = true;
+  form.querySelectorAll('button').forEach(control => { control.disabled = true; });
+  await syncing;
+  const formData = new FormData(form);
+  const requested = (event.submitter as HTMLButtonElement | null)?.value;
+  const action = (requested === 'join' || (!requested && codeField.value.trim())) ? 'join' : 'create';
+  code = codeField.value.trim().toUpperCase();
+  const storage = action === 'create' ? 'tombala-pending-create' : ts(code);
+  token = stored(storage) ?? createToken();
+  save(storage, token);
+  try {
+    notice();
+    await request(action, { name: String(formData.get('name')), avatar: Number(formData.get('avatar')),
+      assisted: formData.get('mode') === 'assisted' });
+    code = room!.code;
+    save(ts(code), token);
+    if (action === 'create') save(storage, createToken());
+    history.replaceState(null, '', '/tombala?oda=' + code);
+    resume = true;
+  } catch (error) {
+    if (action === 'create' && error instanceof RequestError && error.status === 409) save(storage, createToken());
+    connectionError(error, false);
+  } finally {
+    inAction = false;
+    form.querySelectorAll('button').forEach(control => { control.disabled = false; });
+  }
+});
+
+async function act(action: string, input: Record<string, unknown> = {}, control?: HTMLButtonElement) {
+  if (inAction || !room) return;
+  inAction = true;
+  const round = room.round;
+  if (control) control.disabled = true;
+  try {
+    await syncing;
+    if (!room) return;
+    notice();
+    await request(action, { ...input, round });
+  } catch (error) {
+    connectionError(error, true);
+    if (room) {
+      mode.value = room.assisted ? 'assisted' : 'manual';
+      render(room);
+    }
+  } finally {
+    inAction = false;
+    if (control) control.disabled = false;
+    if (room) render(room);
+  }
+}
+
+mode.addEventListener('change', () => void act('mode', { assisted: mode.value === 'assisted' }));
+root.addEventListener('click', async event => {
+  const control = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
+  if (!room || !control || control.disabled || inAction) return;
+  const value = control.dataset.value;
+  const action = control.dataset.action!;
+  switch (action) {
+    case 'invite': {
+      const url = new URL('/tombala?oda=' + room.code, location.origin).href;
+      try { await navigator.clipboard.writeText(url); notice('Davet bağlantısı kopyalandı.'); }
+      catch { notice(url); }
+      break;
+    }
+    case 'png': {
+      const result = room;
+      control.disabled = true;
+      try {
+        const url = URL.createObjectURL(await podiumImage(result));
+        const link = elem('a');
+        link.href = url;
+        link.download = 'tombala-' + result.code + '-tur-' + result.round + '.png';
+        root.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      } catch { notice('PNG oluşturulamadı. Tekrar dene.', true); }
+      finally { control.disabled = false; }
+      break;
+    }
+    case 'pool':
+      browsing = !browsing;
+      render(room);
+      if (browsing) await act('sync');
+      break;
+    case 'random': await act('card', { cardId: null }, control); break;
+    case 'pick': await act('card', { cardId: Number(value) }, control); break;
+    case 'ready': await act('ready', { ready: !room.players.find(p => p.id === room!.me)!.ready }, control); break;
+    case 'start':
+      preferStart = true;
+      await act(action, {}, control);
+      preferStart = false;
+      break;
+    case 'draw': await act(action, { expected: room.drawn.length }, control); break;
+    case 'mark': await act(action, { number: Number(value) }, control); break;
+    case 'emoji': await act(action, { emoji: value }, control); break;
+    case 'transfer': await act(action, { playerId: transfer.value }, control); break;
+    default: await act(action, {}, control);
+  }
+});

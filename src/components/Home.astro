@@ -17,6 +17,7 @@ const hotspots = [
   { key: 'drone', href: '#skills' },
   { key: 'trophy', href: '#experience' },
   { key: 'printer', href: '#projects' },
+  { key: 'tree', href: '/tombala' },
 ] as const;
 const home = lang === 'tr' ? '/' : '/en/';
 ---
@@ -63,7 +64,7 @@ const home = lang === 'tr' ? '/' : '/en/';
           <canvas class="px hero-avatar" data-hero-avatar aria-hidden="true"></canvas>
           {hotspots.map((h) => (
             <a class="hotspot" href={h.href} data-hotspot={h.key}>
-              <span class="hotspot-label">{c.hero.hotspots[h.key]}</span>
+              <span class="hotspot-label">{h.key === 'tree' ? (lang === 'tr' ? 'Tombalaya git' : 'Play Tombala') : c.hero.hotspots[h.key]}</span>
             </a>
           ))}
         </div>

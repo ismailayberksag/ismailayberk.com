@@ -2,6 +2,7 @@
 // Scrolling zooms the camera into the monitor, which fades into the page below.
 
 import { rect, rng, drawAvatar, pixelCanvas, type Ctx } from './pixel';
+import { drawTree } from './winter-art';
 import { AVATAR_W, AVATAR_H } from './avatar';
 
 // The avatar is drawn at its own (finer) resolution on top of the room; this is its height in room pixels.
@@ -25,7 +26,7 @@ const SKY = ['#d9644a', '#e57a4f', '#ec8a52', '#f19c58', '#f4ae60', '#f8c06e', '
 const CODE = ['#c4572e', '#2f5d62', '#d08c58', '#6b5b8f', '#9b8f80'];
 
 type Box = { x: number; y: number; w: number; h: number };
-type HotKey = 'monitor' | 'drone' | 'trophy' | 'printer';
+type HotKey = 'monitor' | 'drone' | 'trophy' | 'printer' | 'tree';
 
 function layout(W: number, H: number) {
   const floorY = H - Math.max(14, Math.round(H * 0.13));
@@ -34,6 +35,7 @@ function layout(W: number, H: number) {
   const shelfY = floorY - 72;
   return {
     W, H, floorY, cx, deskY, shelfY,
+    tree: { x: Math.max(1, cx - 103), y: floorY - 67, w: 57, h: 69 },
     win: { x: cx - 94, y: floorY - 88, w: 80, h: 54 },
     desk: { x: cx - 6, y: deskY, w: 68, h: 26 },
     mon: { x: cx + 8, y: deskY - 30, w: 40, h: 27 },
@@ -351,7 +353,7 @@ function init() {
   let hovered: HotKey | null = null;
   let vw = 0, vh = 0;
 
-  const boxes = (): Record<HotKey, Box> => ({ monitor: L.mon, drone: L.drone, trophy: L.trophy, printer: { x: L.printer.x - 1, y: L.printer.y, w: L.printer.w + 5, h: L.printer.h } });
+  const boxes = (): Record<HotKey, Box> => ({ monitor: L.mon, drone: L.drone, trophy: L.trophy, tree: L.tree, printer: { x: L.printer.x - 1, y: L.printer.y, w: L.printer.w + 5, h: L.printer.h } });
 
   function measure() {
     vw = window.innerWidth; vh = window.innerHeight;
@@ -371,7 +373,7 @@ function init() {
     hotspots.forEach((el, k) => {
       const box = b[k];
       const visible = box.x >= 0 && box.x + box.w <= W;
-      el.hidden = !visible;
+      el.hidden = k !== 'tree' && !visible;
       Object.assign(el.style, { left: `${(box.x - 2) * s}px`, top: `${(box.y - 2) * s}px`, width: `${(box.w + 4) * s}px`, height: `${(box.h + 4) * s}px` });
     });
 
@@ -401,9 +403,10 @@ function init() {
     drawClock(ctx, L);
     drawShelf(ctx, L, t);
     drawRug(ctx, L);
-    drawPlant(ctx, L);
+    if (L.tree.x > 15) drawPlant(ctx, L);
     drawDesk(ctx, L, t);
     drawPrinter(ctx, L, t);
+    drawTree(ctx, L.tree.x + 28, L.floorY, t);
     if (hovered) glow(ctx, boxes()[hovered], t);
   }
 

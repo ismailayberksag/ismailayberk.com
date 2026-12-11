@@ -2,11 +2,12 @@
 import '../styles/global.css';
 import { content, profile, type Lang } from '../i18n';
 
-interface Props { lang: Lang }
-const { lang } = Astro.props;
+interface Props { lang: Lang; page?: { title: string; description: string; path: string } }
+const { lang, page } = Astro.props;
 const c = content[lang];
 const site = 'https://ismailayberk.com';
-const canonical = lang === 'tr' ? `${site}/` : `${site}/en/`;
+const canonical = new URL(page?.path ?? (lang === 'tr' ? '/' : '/en/'), site).href;
+const meta = page ?? c.meta;
 
 const jsonLd = {
   '@context': 'https://schema.org',
@@ -24,19 +25,23 @@ const jsonLd = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{c.meta.title}</title>
-    <meta name="description" content={c.meta.description} />
+    <title>{meta.title}</title>
+    <meta name="description" content={meta.description} />
     <link rel="canonical" href={canonical} />
-    <link rel="alternate" hreflang="tr" href={`${site}/`} />
-    <link rel="alternate" hreflang="en" href={`${site}/en/`} />
-    <link rel="alternate" hreflang="x-default" href={`${site}/`} />
+    {!page && (
+      <>
+        <link rel="alternate" hreflang="tr" href={`${site}/`} />
+        <link rel="alternate" hreflang="en" href={`${site}/en/`} />
+        <link rel="alternate" hreflang="x-default" href={`${site}/`} />
+      </>
+    )}
     <meta name="theme-color" content="#8a4e34" />
     <script is:inline>document.documentElement.classList.add('js');</script>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={c.meta.title} />
-    <meta property="og:description" content={c.meta.description} />
+    <meta property="og:title" content={meta.title} />
+    <meta property="og:description" content={meta.description} />
     <meta property="og:url" content={canonical} />
     <meta property="og:locale" content={lang === 'tr' ? 'tr_TR' : 'en_US'} />
     <meta name="twitter:card" content="summary" />
@@ -47,7 +52,7 @@ const jsonLd = {
       href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500;600;700;800&family=Pixelify+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />
+    {!page && <script type="application/ld+json" set:html={JSON.stringify(jsonLd)} />}
   </head>
   <body>
     <slot />
