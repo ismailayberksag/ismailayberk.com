@@ -4,23 +4,44 @@ import { AVATARS, EMOJIS } from '../lib/tombala/shared';
 import '../styles/tombala.css';
 
 const page = {
-  title: 'Köy Meydanı Tombalası',
+  title: 'Tombala',
   description: 'Karlı köy meydanında bir oda kur ve arkadaşlarınla tombala oyna.',
   path: '/tombala',
 };
 ---
 <Base lang="tr" page={page}>
   <main class="tombala" id="tombala">
+    <canvas class="px village-art" data-village aria-hidden="true"></canvas>
+
     <header class="winter-header">
       <a class="btn btn-light" href="/">← Çalışma odası</a>
-      <span data-room-badge hidden></span>
+      <nav class="room-nav" data-room-nav aria-label="Oda kontrolleri" hidden>
+        <div class="room-status">
+          <strong data-room-title></strong>
+          <span data-room-summary></span>
+        </div>
+        <button class="btn btn-light" type="button" data-action="invite">Daveti kopyala</button>
+        <details class="room-menu">
+          <summary class="btn btn-light">Oda <span data-room-badge></span></summary>
+          <div class="winter-panel room-menu-content">
+            <p class="winter-note" data-room-note></p>
+              <div class="winter-actions" data-host-tools hidden>
+                <label data-mode-control>Oyun modu
+                  <select data-mode>
+                    <option value="assisted">Yardımlı</option>
+                    <option value="manual">Yardımsız</option>
+                  </select>
+                </label>
+                <label data-transfer-control>Moderatörlüğü devret
+                  <select data-transfer></select>
+                </label>
+                <button class="btn btn-light" data-action="transfer" type="button">Devret</button>
+              </div>
+            <a class="btn btn-light" href="/tombala">Oda değiştir</a>
+          </div>
+        </details>
+      </nav>
     </header>
-
-    <section class="village" aria-labelledby="winter-title">
-      <canvas class="px village-art" data-village aria-hidden="true"></canvas>
-      <div class="village-title"><h1 id="winter-title">Köy Meydanı<br />Tombalası</h1></div>
-      <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular"></ul>
-    </section>
 
     <p class="winter-message" data-message role="status" hidden></p>
     <noscript><p class="winter-message">Tombala oynamak için JavaScript’i aç.</p></noscript>
@@ -58,40 +79,10 @@ const page = {
     </section>
 
     <div class="room" data-room hidden>
-      <section class="winter-panel room-controls" aria-labelledby="room-title">
-        <div class="winter-panel-title">
-          <h2 id="room-title" data-room-title>Oda</h2>
-          <span data-room-summary></span>
-        </div>
-        <div class="winter-content">
-          <div class="winter-actions">
-            <button class="btn btn-light" type="button" data-action="invite">Daveti kopyala</button>
-            <a class="btn btn-light" href="/tombala">Oda değiştir</a>
-            <div class="reaction-buttons" aria-label="Tepkiler">
-              {EMOJIS.map((emoji, index) => (
-                <button class="btn btn-light" type="button" title={emoji.label} aria-label={emoji.label}
-                  data-action="emoji" data-value={emoji.key} data-emoji={index}>{emoji.label}</button>
-              ))}
-            </div>
-          </div>
-          <p class="winter-note" data-room-note></p>
-          <div class="winter-actions" data-host-tools hidden>
-            <label data-mode-control>Oyun modu
-              <select data-mode>
-                <option value="assisted">Yardımlı</option>
-                <option value="manual">Yardımsız</option>
-              </select>
-            </label>
-            <label data-transfer-control>Moderatörlüğü devret
-              <select data-transfer></select>
-            </label>
-            <button class="btn btn-light" data-action="transfer" type="button">Devret</button>
-          </div>
-        </div>
-      </section>
+      <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular"></ul>
 
       <section class="winter-panel personal-panel" aria-labelledby="card-title">
-        <div class="winter-panel-title"><h2 id="card-title">Kartın</h2><span data-card-id></span></div>
+        <div class="winter-panel-title"><h2 id="card-title">Kartın</h2><span data-card-label hidden>Kart <span class="winter-number" data-card-id></span></span></div>
         <div class="winter-content">
           <p class="winter-note" data-card-note></p>
           <div data-card></div>
@@ -106,7 +97,7 @@ const page = {
       </section>
 
       <section class="winter-panel stone-panel" data-stones hidden aria-labelledby="stone-title">
-        <div class="winter-panel-title"><h2 id="stone-title">Taş torbası</h2><span data-remaining></span></div>
+        <div class="winter-panel-title"><h2 id="stone-title">Taş torbası</h2><span><span class="winter-number" data-remaining>90</span> taş kaldı</span></div>
         <div class="winter-content">
           <div class="stone-controls">
             <div class="last-stone"><span>Son taş</span><strong data-last aria-live="polite">–</strong></div>
@@ -129,6 +120,13 @@ const page = {
           </div>
         </div>
       </section>
+    </div>
+
+    <div class="reaction-buttons" data-reactions role="group" aria-label="Tepkiler" hidden>
+      {EMOJIS.map(emoji => (
+        <button type="button" title={emoji.label} aria-label={emoji.label}
+          data-action="emoji" data-value={emoji.key}>{emoji.key}</button>
+      ))}
     </div>
 
     <div class="winter-floats" data-floats aria-hidden="true"></div>

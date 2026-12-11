@@ -1,5 +1,5 @@
-import { EMOJIS, STAGES, type Card, type RoomView } from '../lib/tombala/shared';
-import { avatarCanvas, emojiCanvas, winterVillage } from './winter-art';
+import { EMOJIS, REACTION_LIMIT, STAGES, type Card, type RoomView } from '../lib/tombala/shared';
+import { avatarCanvas, winterVillage } from './winter-art';
 import { PODIUM, podiumImage } from './tombala-podium';
 
 const root = document.querySelector<HTMLElement>('#tombala')!;
@@ -57,13 +57,13 @@ let resume = !!(code && token);
 let lastEvent: number | null = null;
 let lane = 0;
 let preferStart = false;
+let reactionQueue = Promise.resolve();
+let pendingReactions = 0;
+let reactionsResumeAt = 0;
 
 winterVillage(find<HTMLCanvasElement>('[data-village]'));
 root.querySelectorAll<HTMLElement>('[data-avatar-choice]').forEach(node => {
   node.prepend(avatarCanvas(Number(node.dataset.avatarChoice)));
-});
-root.querySelectorAll<HTMLElement>('[data-emoji]').forEach(node => {
-  node.replaceChildren(emojiCanvas(Number(node.dataset.emoji)));
 });
 codeField.value = initialCode;
 
@@ -90,6 +90,8 @@ async function request(action: string, input: Record<string, unknown> = {}) {
   const data = await response.json();
   if (!response.ok) throw new RequestError(data.error, response.status);
   const next: RoomView = data;
+  if (!room || room.code !== next.code) reactionsResumeAt = 0;
+  if (next.reactionWaitMs > 0) reactionsResumeAt = Math.max(reactionsResumeAt, Date.now() + next.reactionWaitMs);
   if (room && next.revision < room.revision) return;
   if (reconnecting) notice();
   reconnecting = false;
@@ -148,7 +150,7 @@ function renderBoard(current: RoomView) {
   refreshPart('stones', current.drawn, () => {
     const last = current.drawn.at(-1);
     setText('[data-last]', last ? String(last) : '–');
-    setText('[data-remaining]', (90 - current.drawn.length) + ' taş kaldı');
+    setText('[data-remaining]', String(90 - current.drawn.length));
     setText('[data-history]', current.drawn.length ? current.drawn.join(' · ') : 'Henüz taş çekilmedi.');
     const stones = new Set(current.drawn);
     find('[data-board]').replaceChildren(...Array.from({ length: 90 }, (_, index) => {
@@ -190,11 +192,12 @@ function showEvents(current: RoomView) {
   for (const event of current.events) {
     if (event.id <= lastEvent) continue;
     const float = elem('div');
-    const emoji = EMOJIS.findIndex(option => option.key === event.label);
+    const emoji = EMOJIS.some(option => option.key === event.label);
     float.className = 'winter-float';
     float.style.setProperty('--lane', (6 + (lane++ * 19) % 63) + '%');
     float.append(avatarCanvas(event.player.avatar), elem('span', event.player.name),
-      emoji < 0 ? elem('strong', event.label) : emojiCanvas(emoji));
+      emoji ? elem('span', event.label) : elem('strong', event.label));
+    if (emoji) float.lastElementChild?.classList.add('winter-emoji');
     find('[data-floats]').append(float);
     setTimeout(() => float.remove(), 3_750);
   }
@@ -211,8 +214,9 @@ function render(current: RoomView) {
   const candidates = renderPlayers(current);
   entry.hidden = true;
   roomPanel.hidden = false;
-  find('[data-room-badge]').hidden = false;
-  setText('[data-room-badge]', 'Oda ' + current.code);
+  find('[data-room-nav]').hidden = false;
+  find('[data-reactions]').hidden = false;
+  setText('[data-room-badge]', current.code);
   setText('[data-room-title]', (lobby ? 'Lobi' : 'Oyun') + ' · Tur ' + current.round);
   setText('[data-room-summary]', current.players.filter(player => player.online).length + '/20 bağlı · ' +
     (current.assisted ? 'Yardımlı' : 'Yardımsız'));
@@ -234,7 +238,8 @@ function render(current: RoomView) {
   button('start').disabled = !ready;
   button('pool').setAttribute('aria-expanded', String(browsing));
   pool.hidden = !browsing;
-  setText('[data-card-id]', current.card ? 'Kart ' + current.card.id : '');
+  find('[data-card-label]').hidden = !current.card;
+  setText('[data-card-id]', String(current.card?.id ?? ''));
   setText('[data-card-note]', lobby
     ? (current.card ? 'Tur başlamadan kartını değiştirebilirsin.' : 'Havuzdan bir kart seç veya rastgele kart al.')
     : !current.card ? 'Bu turu izliyorsun. Yeni turda kart seçebilirsin.'
@@ -277,7 +282,9 @@ function connectionError(error: unknown, recovery: boolean) {
     resume = false;
     room = null;
     roomPanel.hidden = true;
-    find('[data-room-badge]').hidden = true;
+    find('[data-room-nav]').hidden = true;
+    find('[data-reactions]').hidden = true;
+    find<HTMLDetailsElement>('.room-menu').open = false;
     find('[data-villagers]').replaceChildren();
     entry.hidden = false;
   }
@@ -349,12 +356,25 @@ async function act(action: string, input: Record<string, unknown> = {}, control?
   }
 }
 
+function sendReaction(emoji: string, current: RoomView) {
+  if (Date.now() < reactionsResumeAt || pendingReactions >= REACTION_LIMIT) return;
+  pendingReactions++;
+  reactionQueue = reactionQueue.then(async () => {
+    if (room?.code !== current.code || room.round !== current.round || Date.now() < reactionsResumeAt) return;
+    await request('emoji', { emoji });
+  }).catch(() => {
+    // A reaction is optional; the regular room sync handles connection feedback.
+  }).finally(() => { pendingReactions--; });
+}
+
 mode.addEventListener('change', () => void act('mode', { assisted: mode.value === 'assisted' }));
 root.addEventListener('click', async event => {
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
-  if (!room || !control || control.disabled || inAction) return;
+  if (!room || !control || control.disabled) return;
   const value = control.dataset.value;
   const action = control.dataset.action!;
+  if (action === 'emoji') { if (value) sendReaction(value, room); return; }
+  if (inAction) return;
   switch (action) {
     case 'invite': {
       const url = new URL('/tombala?oda=' + room.code, location.origin).href;
@@ -393,7 +413,6 @@ root.addEventListener('click', async event => {
       break;
     case 'draw': await act(action, { expected: room.drawn.length }, control); break;
     case 'mark': await act(action, { number: Number(value) }, control); break;
-    case 'emoji': await act(action, { emoji: value }, control); break;
     case 'transfer': await act(action, { playerId: transfer.value }, control); break;
     default: await act(action, {}, control);
   }

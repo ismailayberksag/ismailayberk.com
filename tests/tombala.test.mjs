@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { applyAction, createRoom, EMPTY_TTL, expires, LEASE, makeCards, TRANSFER_AFTER, view } from '../src/lib/tombala/rules.ts';
+import { EMOJIS, REACTION_LIMIT, REACTION_WINDOW } from '../src/lib/tombala/shared.ts';
 import { memoryStore, updateRoom } from '../src/lib/tombala/store.ts';
 
 const setup = (assisted = false, now = 100_000) => {
@@ -119,7 +120,7 @@ test('both modes declare every winner finishing on the same draw and preserve ea
     assert.equal(room.events.length, 4);
     const newcomer = join('İzleyici', now + 800);
     assert.equal(newcomer.cardId, null);
-    run('İzleyici', 'emoji', { emoji: '⭐' }, now + 900);
+    run('İzleyici', 'emoji', { emoji: EMOJIS[0].key }, now + 900);
     assert.equal(room.events.at(-1).player.id, newcomer.id);
     run('host', 'next', {}, now + 1000);
     assert.equal(room.round, 2);
@@ -152,4 +153,26 @@ test('moderator grace period, reconnection, join order, voluntary transfer and e
   run('Önce', 'transfer', { playerId: second.id }, due + 300);
   assert.equal(room.hostId, second.id);
   assert.equal(expires(room), second.seen + LEASE + EMPTY_TTL);
+});
+
+test('reactions allow five fast clicks, ignore excess quietly, and recover when the window clears', () => {
+  const { room, run, join, now } = setup();
+  const host = room.players[0];
+  const guest = join('guest');
+  for (let i = 0; i < REACTION_LIMIT; i++) {
+    run('host', 'emoji', { emoji: EMOJIS[i].key }, now + i * 20);
+  }
+
+  const blockedAt = now + 300;
+  const blocked = run('host', 'emoji', { emoji: EMOJIS[5].key }, blockedAt);
+  assert.equal(blocked.changed, false);
+  assert.equal(room.events.length, REACTION_LIMIT);
+  assert.equal(view(room, host, blockedAt, false).reactionWaitMs, REACTION_WINDOW - 300);
+  assert.equal(view(room, guest, blockedAt, false).reactionWaitMs, 0);
+  run('guest', 'emoji', { emoji: EMOJIS[7].key }, blockedAt);
+  assert.equal(room.events.length, REACTION_LIMIT + 1);
+
+  run('host', 'emoji', { emoji: EMOJIS[8].key }, now + REACTION_WINDOW);
+  assert.equal(room.events.at(-1).label, EMOJIS[8].key);
+  assert.equal(view(room, host, now + REACTION_WINDOW, false).reactionWaitMs, 20);
 });

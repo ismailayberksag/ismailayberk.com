@@ -8,11 +8,19 @@ export const AVATARS = [
   { name: 'Kızılcık', coat: '#ad4668', hat: '#ea97a8', skin: '#ad6f50' },
 ] as const;
 
+export const REACTION_LIMIT = 5;
+export const REACTION_WINDOW = 5_000;
 export const EMOJIS = [
-  { key: '❤️', label: 'Kalp', pixels: ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'], color: '#e84f65' },
-  { key: '⭐', label: 'Yıldız', pixels: ['...#...', '...#...', '#######', '.#####.', '..###..', '..#.#..'], color: '#f7b93f' },
-  { key: '🎉', label: 'Kutlama', pixels: ['..#...#', '#...#..', '...#..#', '..##...', '.####..', '###....', '##.....'], color: '#e27a52' },
-  { key: '❄️', label: 'Kar tanesi', pixels: ['#..#..#', '.#.#.#.', '..###..', '#######', '..###..', '.#.#.#.', '#..#..#'], color: '#61bce7' },
+  { key: '❤️', label: 'Kalp' },
+  { key: '😂', label: 'Kahkaha' },
+  { key: '👍', label: 'Beğendim' },
+  { key: '🎉', label: 'Kutlama' },
+  { key: '🔥', label: 'Ateş' },
+  { key: '👏', label: 'Alkış' },
+  { key: '😍', label: 'Bayıldım' },
+  { key: '😮', label: 'Şaşırdım' },
+  { key: '😢', label: 'Üzüldüm' },
+  { key: '🤣', label: 'Gülmekten kırıldım' },
 ] as const;
 
 export interface Winner { id: string; name: string; avatar: number }
@@ -34,4 +42,5 @@ export interface RoomView {
   winners: [Winner[], Winner[], Winner[]];
   events: Array<{ id: number; at: number; player: Winner; label: string }>;
   eventId: number;
+  reactionWaitMs: number;
 }

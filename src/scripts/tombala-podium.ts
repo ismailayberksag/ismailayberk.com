@@ -27,7 +27,7 @@ export async function podiumImage(room: RoomView): Promise<Blob> {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#fff5dd';
   ctx.font = '700 35px "Pixelify Sans", monospace';
-  ctx.fillText('Köy Meydanı Tombalası', width / 2, 55);
+  ctx.fillText('Tombala', width / 2, 55);
   ctx.font = '700 22px "Pixelify Sans", monospace';
   ctx.fillText('Oda ' + room.code + ' · Tur ' + room.round, width / 2, 87);
   const span = 368;

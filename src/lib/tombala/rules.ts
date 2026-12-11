@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { EMOJIS, STAGES, AVATARS, type RoomView, type Winner } from './shared.ts';
+import { EMOJIS, STAGES, AVATARS, REACTION_LIMIT, REACTION_WINDOW, type RoomView, type Winner } from './shared.ts';
 
 export const LEASE = 9_000;
 export const TRANSFER_AFTER = 30_000;
@@ -57,7 +57,7 @@ export interface Player extends Winner {
   ready: boolean;
   cardId: number | null;
   marks: number[];
-  reactedAt: number;
+  reactionTimes?: number[];
 }
 
 export interface Room {
@@ -88,7 +88,7 @@ function newPlayer(credential: string, input: Record<string, unknown>, now: numb
   const avatar = AVATARS.find((_, index) => index === input.avatar);
   if (!avatar) throw new GameError('Bir avatar seç.', 400);
   return { id: randomUUID(), credential, name, avatar: Number(input.avatar), seen: now,
-    ready: false, cardId: null, marks: [], reactedAt: -2_000 };
+    ready: false, cardId: null, marks: [] };
 }
 
 export function createRoom(code: string, credential: string, input: Record<string, unknown>, now: number): Room {
@@ -204,8 +204,9 @@ export function applyAction(room: Room, credential: string, input: Record<string
     case 'emoji': {
       const emoji = EMOJIS.find(option => option.key === input.emoji);
       if (!emoji) throw new GameError('Bir tepki seç.', 400);
-      if (now - player.reactedAt < 1_200) throw new GameError('Yeni tepki için bir an bekle.');
-      player.reactedAt = now;
+      const recent = (player.reactionTimes ?? []).filter(at => at > now - REACTION_WINDOW);
+      if (recent.length >= REACTION_LIMIT) return { player, changed };
+      player.reactionTimes = [...recent, now];
       emit(room, identity(player), emoji.key, now);
       break;
     }
@@ -230,6 +231,11 @@ export function applyAction(room: Room, credential: string, input: Record<string
   return { player, changed: true };
 }
 
+function reactionWait(player: Player, now: number) {
+  const earliest = player.reactionTimes?.at(-REACTION_LIMIT);
+  return earliest === undefined ? 0 : Math.max(0, earliest + REACTION_WINDOW - now);
+}
+
 export function view(room: Room, player: Player, now: number, includePool: boolean): RoomView {
   const card = room.cards.find(c => c.id === player.cardId) ?? null;
   return {
@@ -240,5 +246,6 @@ export function view(room: Room, player: Player, now: number, includePool: boole
     pool: includePool && room.phase === 'lobby' ? room.cards.filter(c => !room.players.some(p => p.cardId === c.id)) : null,
     drawn: room.drawn, winners: room.winners, events: room.events.filter(e => e.at > now - 12_000),
     eventId: room.eventId,
+    reactionWaitMs: reactionWait(player, now),
   };
 }
