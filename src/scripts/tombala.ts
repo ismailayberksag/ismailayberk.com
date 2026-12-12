@@ -300,6 +300,7 @@ function render(current: RoomView) {
   find('[data-stage-winners]').hidden = current.phase === 'results';
   setText('[data-results-title]', current.teamName);
   button('draw').hidden = !host || current.phase !== 'playing';
+  button('draw').disabled = current.drawn.length >= 90;
   button('next').hidden = !host;
   renderBoard(current);
   showEvents(current);
