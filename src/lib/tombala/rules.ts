@@ -72,6 +72,7 @@ export interface Room {
   drawn: number[];
   drawnAt: number;
   winners: RoomView['winners'];
+  winnerDraws?: (number | null)[];
   events: RoomView['events'];
   eventId: number;
 }
@@ -106,20 +107,21 @@ function draw(room: Room, now: number) {
   const available = STONES.filter(stone => !room.drawn.includes(stone));
   room.drawn.push(available[randomInt(available.length)]);
   room.drawnAt = now;
-  const drawn = new Set(room.drawn);
-  const completed = room.players.flatMap(player => {
-    const card = room.cards.find(c => c.id === player.cardId);
-    if (!card) return [];
-    const rows = card.rows.filter(row => row.every(n => !n || drawn.has(n))).length;
-    return [{ player, rows }];
-  });
+}
+
+function awardMarkedRows(room: Room, player: Player, card: Room['cards'][number], now: number) {
+  const marks = new Set(player.marks);
+  const completedRows = card.rows.filter(row => row.every(number => number === 0 || marks.has(number))).length;
+  const winnerDraws = room.winnerDraws ??= [null, null, null];
+  const drawCount = room.drawn.length;
   room.winners.forEach((winners, index) => {
-    if (winners.length) return;
-    for (const current of completed.filter(p => p.rows >= index + 1)) {
-      const winner = identity(current.player);
-      winners.push(winner);
-      emit(room, winner, STAGES[index], now);
-    }
+    if (completedRows <= index || winners.some(winner => winner.id === player.id)) return;
+    // A tie requires each player to finish marking before the next stone is drawn.
+    if (winners.length && winnerDraws[index] !== drawCount) return;
+    winnerDraws[index] = drawCount;
+    const winner = identity(player);
+    winners.push(winner);
+    emit(room, winner, STAGES[index], now);
   });
   if (room.winners[2].length) room.phase = 'results';
 }
@@ -191,6 +193,7 @@ export function applyAction(room: Room, credential: string, input: Record<string
     case 'draw':
       if (input.expected !== room.drawn.length) return { player, changed };
       if (room.phase !== 'playing') throw new GameError('Şu anda taş çekilemez.');
+      if (room.drawn.length === STONES.length) return { player, changed };
       if (room.drawn.length && now - room.drawnAt < 550) return { player, changed };
       draw(room, now);
       break;
@@ -199,7 +202,9 @@ export function applyAction(room: Room, credential: string, input: Record<string
       const card = room.cards.find(c => c.id === player.cardId);
       if (room.phase === 'lobby' || !room.drawn.includes(number)
         || !card?.rows.some(row => row.includes(number))) throw new GameError('Bu sayı kapatılamaz.');
-      if (!player.marks.includes(number)) player.marks.push(number);
+      if (player.marks.includes(number)) return { player, changed };
+      player.marks.push(number);
+      awardMarkedRows(room, player, card, now);
       break;
     }
     case 'emoji': {
@@ -224,6 +229,7 @@ export function applyAction(room: Room, credential: string, input: Record<string
       room.cards = makeCards();
       room.drawn = [];
       room.winners = [[], [], []];
+      room.winnerDraws = [null, null, null];
       for (const p of room.players) { p.cardId = null; p.ready = false; p.marks = []; }
       break;
     default:

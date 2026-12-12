@@ -72,15 +72,18 @@ test('host draw retries are idempotent and every stone is unique, with card mark
   assert.throws(() => run('Dost', 'card', { cardId: 2 }), { status: 409 });
   assert.throws(() => run('Dost', 'mark', { number: 90 }), { status: 409 });
   let time = now;
-  while (room.phase === 'playing') {
+  while (room.drawn.length < 90) {
     const expected = room.drawn.length;
     time += 600;
     run('host', 'draw', { expected }, time);
     run('host', 'draw', { expected }, time);
     assert.equal(room.drawn.length, expected + 1);
-    assert.ok(expected < 90);
   }
-  assert.equal(new Set(room.drawn).size, room.drawn.length);
+  run('host', 'draw', { expected: 90 }, time + 600);
+  assert.equal(room.drawn.length, 90);
+  assert.equal(new Set(room.drawn).size, 90);
+  assert.equal(room.phase, 'playing');
+  assert.deepEqual(room.winners, [[], [], []]);
   const number = room.cards[0].rows.flat().find(n => room.drawn.includes(n));
   run('Dost', 'mark', { number }, time);
   run('Dost', 'mark', { number }, time + 2);
@@ -93,7 +96,7 @@ test('host draw retries are idempotent and every stone is unique, with card mark
   assert.doesNotMatch(JSON.stringify(display), /credential/);
 });
 
-test('every Tombala winner on the same draw is retained and marks stay manual', () => {
+test('only manual marks award cinko and Tombala, with ties on the same draw', () => {
   const { room, run, join, now } = setup();
   const other = join('Birlikte');
   room.players[0].cardId = 1;
@@ -105,15 +108,31 @@ test('every Tombala winner on the same draw is retained and marks stay manual', 
     { id: 2, rows: [...firstTwoRows, [11, 16, 17, 18, 90]] },
   ];
   room.drawn = Array.from({ length: 89 }, (_, i) => i + 1);
-  const host = room.players[0];
-  room.winners[0].push({ id: host.id, name: host.name, avatar: host.avatar });
+  const mark = (credential, numbers, at = now) => {
+    for (const number of numbers) run(credential, 'mark', { number }, at);
+  };
+  mark('host', firstTwoRows[0].slice(0, 4));
+  assert.deepEqual(room.winners, [[], [], []]);
+  mark('host', [5]);
+  assert.equal(room.winners[0][0].name, 'Ayberk');
+  assert.deepEqual(room.winners[1], []);
+  mark('host', firstTwoRows[1]);
+  assert.equal(room.winners[1][0].name, 'Ayberk');
+  mark('host', [11, 12, 13, 14]);
+  assert.throws(() => mark('host', [90]), { status: 409 });
   run('host', 'draw', { expected: 89 }, now);
-  assert.equal(room.phase, 'results');
-  assert.deepEqual(room.winners.map(group => group.map(p => p.name)), [
-    ['Ayberk'], ['Ayberk', 'Birlikte'], ['Ayberk', 'Birlikte'],
-  ]);
-  assert.equal(room.events.length, 4);
+  assert.equal(room.phase, 'playing');
+  assert.deepEqual(room.winners[2], []);
   assert.equal(view(room, other, now, false).marks.length, 0);
+
+  mark('Birlikte', [...firstTwoRows.flat(), 11, 16, 17, 18, 90], now + 100);
+  assert.equal(room.phase, 'results');
+  assert.deepEqual(room.winners[2].map(p => p.name), ['Birlikte']);
+  mark('host', [90], now + 150);
+  mark('host', [90], now + 150);
+  assert.deepEqual(room.winners.map(group => group.map(p => p.name)), [
+    ['Ayberk'], ['Ayberk'], ['Birlikte', 'Ayberk'],
+  ]);
   run('host', 'draw', { expected: 89 }, now + 600);
   assert.equal(room.drawn.length, 90);
   assert.equal(room.events.length, 4);
@@ -123,6 +142,7 @@ test('every Tombala winner on the same draw is retained and marks stay manual', 
   assert.equal(room.events.at(-1).player.id, newcomer.id);
   run('host', 'next', {}, now + 1000);
   assert.equal(room.round, 2);
+  assert.deepEqual(room.winnerDraws, [null, null, null]);
   assert.equal(room.players.length, 3);
   assert.equal(room.cards.length, 40);
   assert.ok(room.players.every(player => player.cardId === null && !player.ready && player.marks.length === 0));

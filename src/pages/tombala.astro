@@ -3,6 +3,12 @@ import Base from '../layouts/Base.astro';
 import { AVATARS, EMOJIS } from '../lib/tombala/shared';
 import '../styles/tombala.css';
 
+const musicUrl = Object.values(import.meta.glob<string>('../assets/tombala-music.mp3', {
+  eager: true,
+  import: 'default',
+  query: '?url&no-inline',
+}))[0];
+
 const page = {
   title: 'Tombala',
   description: 'Karlı köy meydanında bir oda kur ve arkadaşlarınla tombala oyna.',
@@ -114,12 +120,19 @@ const page = {
       </section>
     </div>
 
-    <div class="reaction-buttons" data-reactions role="group" aria-label="Tepkiler" hidden>
-      {EMOJIS.map(emoji => (
-        <button type="button" title={emoji.label} aria-label={emoji.label}
-          data-action="emoji" data-value={emoji.key}>{emoji.key}</button>
-      ))}
+    <div class="winter-dock">
+      {musicUrl && (
+        <button class="music-toggle" type="button" data-music-toggle aria-label="Arka plan müziği"
+          aria-pressed="false" title="Müziği aç veya kapat">♪</button>
+      )}
+      <div class="reaction-buttons" data-reactions role="group" aria-label="Tepkiler" hidden>
+        {EMOJIS.map(emoji => (
+          <button type="button" title={emoji.label} aria-label={emoji.label}
+            data-action="emoji" data-value={emoji.key}>{emoji.key}</button>
+        ))}
+      </div>
     </div>
+    {musicUrl && <audio data-music-source={musicUrl} preload="none" loop></audio>}
 
     <div class="winter-floats" data-floats aria-hidden="true"></div>
   </main>
