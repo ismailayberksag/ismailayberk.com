@@ -7,6 +7,29 @@ const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.que
 const form = find<HTMLFormElement>('[data-entry-form]');
 const entry = find('[data-entry]');
 const roomPanel = find('[data-room]');
+const music = root.querySelector<HTMLAudioElement>('[data-music-source]');
+const musicToggle = root.querySelector<HTMLButtonElement>('[data-music-toggle]');
+
+if (music && musicToggle) {
+  music.volume = 0.25;
+  const updateMusicButton = () => musicToggle.setAttribute('aria-pressed', String(!music.paused));
+  music.addEventListener('play', updateMusicButton);
+  music.addEventListener('pause', updateMusicButton);
+  musicToggle.addEventListener('click', async () => {
+    if (!music.paused) {
+      music.pause();
+      return;
+    }
+    if (!music.hasAttribute('src')) music.src = music.dataset.musicSource!;
+    try {
+      await music.play();
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      updateMusicButton();
+      notice('Müzik şu anda oynatılamıyor.', true);
+    }
+  });
+}
 const message = find('[data-message]');
 const startForm = find<HTMLFormElement>('[data-start-form]');
 const startButton = startForm.querySelector<HTMLButtonElement>('button[type=submit]')!;

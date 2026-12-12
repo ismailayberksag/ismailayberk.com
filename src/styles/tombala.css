@@ -144,7 +144,7 @@ body:has(.tombala) { background: #203653; }
 .results-panel { grid-column: 1 / -1; }
 .winter-actions { display: flex; flex-wrap: wrap; align-items: end; gap: 9px; }
 .winter-actions label { flex: 0 1 205px; min-width: 0; }
-.reaction-buttons {
+.winter-dock {
   position: fixed;
   z-index: 3;
   bottom: calc(9px + env(safe-area-inset-bottom));
@@ -158,11 +158,14 @@ body:has(.tombala) { background: #203653; }
   box-shadow: 2px 3px 0 var(--ink);
   background: var(--paper);
 }
-.reaction-buttons button {
+.winter-dock:not(:has(> :not([hidden]))) { display: none; }
+.reaction-buttons { display: flex; min-width: 0; gap: 2px; }
+.reaction-buttons button,
+.music-toggle {
   display: grid;
   place-items: center;
   min-width: 0;
-  width: clamp(26px, 8.5vw, 35px);
+  width: clamp(22px, 7.7vw, 35px);
   min-height: 34px;
   padding: 0;
   border: 1px solid transparent;
@@ -170,6 +173,14 @@ body:has(.tombala) { background: #203653; }
   cursor: pointer;
   font: clamp(16px, 4.5vw, 22px)/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
+.music-toggle {
+  flex: 0 0 34px;
+  border-color: var(--ink);
+  background: #f7e5bc;
+  color: var(--ink);
+  font: 700 24px/1 system-ui, sans-serif;
+}
+.music-toggle[aria-pressed="true"] { background: var(--ready-green); }
 .reaction-buttons button:hover, .reaction-buttons button:focus-visible {
   border-color: var(--ink);
   background: #f7e5bc;
