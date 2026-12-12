@@ -31,3 +31,9 @@ Rotalar: `/` Türkçe, `/en/` İngilizce.
    - Build command: `npm run build`
    - Output directory: `dist`
 3. Custom domain olarak `ismailayberk.com` (ve `www`) ekle, platformun verdiği DNS kayıtlarını domain sağlayıcına gir.
+
+## Tombala
+
+- Yerel oyun: `npm run dev` ile Astro'yu calistir ve `/tombala` adresini ac. Redis degiskenleri tanimli olmadiginda gelistirme sunucusu odalari bellekte tutar.
+- Oyun testleri (Node.js 22.18+): `node --test tests/tombala.test.mjs`
+- Vercel'de ortak oda durumu icin Upstash Redis bagla. `UPSTASH_REDIS_REST_URL` ve `UPSTASH_REDIS_REST_TOKEN` veya `KV_REST_API_URL` ve `KV_REST_API_TOKEN` tanimla. Preview ve Production odalari varsayilan olarak ayri tutulur.

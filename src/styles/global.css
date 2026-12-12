@@ -347,3 +347,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .js .reveal { opacity: 1; transform: none; }
 }
+
+.hotspot[data-hotspot="tree"] .hotspot-label { opacity: 1; }
+.hotspot[data-hotspot="tree"]:hover::before, .hotspot[data-hotspot="tree"]:focus-visible::before { opacity: 1; }
