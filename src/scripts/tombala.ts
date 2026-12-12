@@ -120,13 +120,12 @@ function cardGrid(card: Card, game?: RoomView) {
   grid.className = 'card-grid';
   for (const value of card.rows.flat()) {
     const marked = !!game?.marks.includes(value);
-    const available = !!game && !!value && !marked && game.drawn.includes(value);
-    const cell = available ? elem('button', String(value)) : elem('span', value ? String(value) : undefined);
+    const canMark = game && game.phase !== 'lobby' && value !== 0 && !marked;
+    const cell = canMark ? elem('button', String(value)) : elem('span', value ? String(value) : undefined);
     if (!value) cell.className = 'blank';
     if (marked) { cell.className = 'marked'; cell.setAttribute('aria-label', value + ' kapalı'); }
     if (cell instanceof HTMLButtonElement) {
       cell.type = 'button';
-      cell.className = 'available';
       cell.dataset.action = 'mark';
       cell.dataset.value = String(value);
       cell.setAttribute('aria-label', value + ' sayısını kapat');
@@ -252,7 +251,7 @@ function render(current: RoomView) {
     ? (current.card ? 'Tur başlamadan kartını değiştirebilirsin.' : 'Havuzdan bir kart seç veya rastgele kart al.')
     : !current.card ? 'Bu turu izliyorsun. Yeni turda kart seçebilirsin.'
     : 'Çekilen sayıları dokunarak kapat.');
-  refreshPart('personal', [current.card, current.marks, lobby, lobby ? [] : current.drawn], () => {
+  refreshPart('personal', [current.card, current.marks, lobby], () => {
     find('[data-card]').replaceChildren(...(current.card ? [cardGrid(current.card, current)] : []));
   });
   refreshPart('pool', [browsing, current.round, current.pool], () => {
@@ -423,7 +422,11 @@ root.addEventListener('click', async event => {
     case 'pick': await act('card', { cardId: Number(value) }, control); break;
     case 'ready': await act('ready', { ready: !room.players.find(p => p.id === room!.me)!.ready }, control); break;
     case 'draw': await act(action, { expected: room.drawn.length }, control); break;
-    case 'mark': await act(action, { number: Number(value) }, control); break;
+    case 'mark': {
+      const number = Number(value);
+      if (room.drawn.includes(number)) await act(action, { number }, control);
+      break;
+    }
     case 'transfer': await act(action, { playerId: transfer.value }, control); break;
     default: await act(action, {}, control);
   }

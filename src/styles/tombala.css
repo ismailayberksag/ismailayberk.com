@@ -195,9 +195,7 @@ body:has(.tombala) { background: #203653; }
 }
 .card-grid > .blank { background: #dbb6a3; }
 .card-grid > .marked { background: var(--winter-green); color: #fff7df; }
-.card-grid > button { background: var(--winter-gold); cursor: pointer; }
-.card-grid > .available { animation: card-glow 1.35s ease-in-out infinite alternate; }
-@keyframes card-glow { to { background: #fff0b9; } }
+.card-grid > button { cursor: pointer; }
 .personal-panel .winter-actions { margin-top: 14px; }
 .team-start { padding-top: 12px; border-top: 1px solid #cab8a5; }
 .card-pool { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 212px), 1fr)); gap: 10px; max-height: 470px; overflow: auto; padding: 8px; margin-top: 14px; background: #efe2d3; }
