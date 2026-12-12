@@ -64,7 +64,7 @@ export interface Room {
   code: string;
   revision: number;
   round: number;
-  assisted: boolean;
+  teamName?: string;
   phase: RoomView['phase'];
   hostId: string;
   players: Player[];
@@ -93,7 +93,7 @@ function newPlayer(credential: string, input: Record<string, unknown>, now: numb
 
 export function createRoom(code: string, credential: string, input: Record<string, unknown>, now: number): Room {
   const player = newPlayer(credential, input, now);
-  return { code, revision: 1, round: 1, assisted: input.assisted !== false, phase: 'lobby', hostId: player.id,
+  return { code, revision: 1, round: 1, phase: 'lobby', hostId: player.id,
     players: [player], cards: makeCards(), drawn: [], drawnAt: 0, winners: [[], [], []], events: [], eventId: 0 };
 }
 
@@ -154,15 +154,11 @@ export function applyAction(room: Room, credential: string, input: Record<string
   if (action === 'sync' || action === 'join' || action === 'create') return { player, changed };
   if (input.round !== room.round) throw new GameError('Tur değişti. Birazdan oda güncellenecek.');
 
-  if (['mode', 'start', 'draw', 'transfer', 'next'].includes(String(action)) && player.id !== room.hostId) {
+  if (['start', 'draw', 'transfer', 'next'].includes(String(action)) && player.id !== room.hostId) {
     throw new GameError('Bu işlem moderatöre ait.', 403);
   }
 
   switch (action) {
-    case 'mode':
-      if (room.phase !== 'lobby' || typeof input.assisted !== 'boolean') throw new GameError('Mod lobide seçilebilir.');
-      room.assisted = input.assisted;
-      break;
     case 'card': {
       if (room.phase !== 'lobby') throw new GameError('Kartlar tur başlayınca sabitlenir.');
       const available = room.cards.filter(c => !room.players.some(p => p.cardId === c.id));
@@ -181,6 +177,11 @@ export function applyAction(room: Room, credential: string, input: Record<string
     case 'start': {
       const present = room.players.filter(p => alive(p, now));
       if (room.phase !== 'lobby' || !present.every(p => p.ready && p.cardId)) throw new GameError('Bağlı herkes kart seçip hazır olmalı.');
+      const teamName = typeof input.teamName === 'string' ? input.teamName.trim().replace(/\s+/g, ' ') : '';
+      if (!teamName || [...teamName].length > 32 || /[\p{C}]/u.test(teamName)) {
+        throw new GameError('1-32 karakterlik bir ekip adı yaz.', 400);
+      }
+      room.teamName = teamName;
       for (const p of room.players) {
         if (!present.includes(p)) { p.cardId = null; p.ready = false; }
       }
@@ -196,7 +197,7 @@ export function applyAction(room: Room, credential: string, input: Record<string
     case 'mark': {
       const number = Number(input.number);
       const card = room.cards.find(c => c.id === player.cardId);
-      if (room.phase === 'lobby' || room.assisted || !room.drawn.includes(number)
+      if (room.phase === 'lobby' || !room.drawn.includes(number)
         || !card?.rows.some(row => row.includes(number))) throw new GameError('Bu sayı kapatılamaz.');
       if (!player.marks.includes(number)) player.marks.push(number);
       break;
@@ -239,10 +240,10 @@ function reactionWait(player: Player, now: number) {
 export function view(room: Room, player: Player, now: number, includePool: boolean): RoomView {
   const card = room.cards.find(c => c.id === player.cardId) ?? null;
   return {
-    code: room.code, revision: room.revision, round: room.round, assisted: room.assisted, phase: room.phase,
+    code: room.code, revision: room.revision, round: room.round, teamName: room.teamName ?? (room.phase === 'lobby' ? '' : 'Tombala Ekibi'), phase: room.phase,
     hostId: room.hostId, hostOnline: room.players.some(p => p.id === room.hostId && alive(p, now)),
     players: room.players.map(p => ({ ...identity(p), online: alive(p, now), ready: p.ready, hasCard: p.cardId !== null })),
-    me: player.id, card, marks: room.assisted ? card?.rows.flat().filter(n => room.drawn.includes(n)) ?? [] : player.marks,
+    me: player.id, card, marks: player.marks,
     pool: includePool && room.phase === 'lobby' ? room.cards.filter(c => !room.players.some(p => p.cardId === c.id)) : null,
     drawn: room.drawn, winners: room.winners, events: room.events.filter(e => e.at > now - 12_000),
     eventId: room.eventId,

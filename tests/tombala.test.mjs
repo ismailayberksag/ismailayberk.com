@@ -4,8 +4,8 @@ import { applyAction, createRoom, EMPTY_TTL, expires, LEASE, makeCards, TRANSFER
 import { EMOJIS, REACTION_LIMIT, REACTION_WINDOW } from '../src/lib/tombala/shared.ts';
 import { memoryStore, updateRoom } from '../src/lib/tombala/store.ts';
 
-const setup = (assisted = false, now = 100_000) => {
-  const room = createRoom('ABCD1234', 'host', { name: 'Ayberk', avatar: 0, assisted }, now);
+const setup = (now = 100_000) => {
+  const room = createRoom('ABCD1234', 'host', { name: 'Ayberk', avatar: 0 }, now);
   const run = (credential, action, fields = {}, at = now) =>
     applyAction(room, credential, { action, round: room.round, ...fields }, at);
   const join = (credential, at = now) => run(credential, 'join', { name: credential, avatar: 1 }, at).player;
@@ -37,7 +37,7 @@ test('40 classic cards have five cells per row, decade columns, sorted numbers a
 });
 
 test('20 simultaneous players compete for one card, then get distinct cards from the shared pool', async () => {
-  const { room, join, now } = setup(false, Date.now());
+  const { room, join, now } = setup(Date.now());
   const store = memoryStore();
   const credentials = ['host', ...Array.from({ length: 19 }, (_, i) => 'player-' + i)];
   credentials.slice(1).forEach(name => join(name));
@@ -67,7 +67,7 @@ test('host draw retries are idempotent and every stone is unique, with card mark
   run('Dost', 'card', { cardId: 1 });
   run('host', 'ready', { ready: true });
   run('Dost', 'ready', { ready: true });
-  run('host', 'start');
+  run('host', 'start', { teamName: 'Kar Ekibi' });
   assert.throws(() => run('Dost', 'draw', { expected: 0 }), { status: 403 });
   assert.throws(() => run('Dost', 'card', { cardId: 2 }), { status: 409 });
   assert.throws(() => run('Dost', 'mark', { number: 90 }), { status: 409 });
@@ -93,42 +93,40 @@ test('host draw retries are idempotent and every stone is unique, with card mark
   assert.doesNotMatch(JSON.stringify(display), /credential/);
 });
 
-test('both modes declare every winner finishing on the same draw and preserve earlier stage winners', () => {
-  for (const assisted of [true, false]) {
-    const { room, run, join, now } = setup(assisted);
-    const other = join('Birlikte');
-    room.players[0].cardId = 1;
-    other.cardId = 2;
-    room.phase = 'playing';
-    const firstTwoRows = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]];
-    room.cards = [
-      { id: 1, rows: [...firstTwoRows, [11, 12, 13, 14, 90]] },
-      { id: 2, rows: [...firstTwoRows, [11, 16, 17, 18, 90]] },
-    ];
-    room.drawn = Array.from({ length: 89 }, (_, i) => i + 1);
-    const host = room.players[0];
-    room.winners[0].push({ id: host.id, name: host.name, avatar: host.avatar });
-    run('host', 'draw', { expected: 89 }, now);
-    assert.equal(room.phase, 'results');
-    assert.deepEqual(room.winners.map(group => group.map(p => p.name)), [
-      ['Ayberk'], ['Ayberk', 'Birlikte'], ['Ayberk', 'Birlikte'],
-    ]);
-    assert.equal(room.events.length, 4);
-    assert.equal(view(room, other, now, false).marks.length, assisted ? 15 : 0);
-    run('host', 'draw', { expected: 89 }, now + 600);
-    assert.equal(room.drawn.length, 90);
-    assert.equal(room.events.length, 4);
-    const newcomer = join('İzleyici', now + 800);
-    assert.equal(newcomer.cardId, null);
-    run('İzleyici', 'emoji', { emoji: EMOJIS[0].key }, now + 900);
-    assert.equal(room.events.at(-1).player.id, newcomer.id);
-    run('host', 'next', {}, now + 1000);
-    assert.equal(room.round, 2);
-    assert.equal(room.players.length, 3);
-    assert.equal(room.cards.length, 40);
-    assert.ok(room.players.every(player => player.cardId === null && !player.ready && player.marks.length === 0));
-    assert.throws(() => run('host', 'draw', { round: 1, expected: 0 }), { status: 409 });
-  }
+test('every Tombala winner on the same draw is retained and marks stay manual', () => {
+  const { room, run, join, now } = setup();
+  const other = join('Birlikte');
+  room.players[0].cardId = 1;
+  other.cardId = 2;
+  room.phase = 'playing';
+  const firstTwoRows = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]];
+  room.cards = [
+    { id: 1, rows: [...firstTwoRows, [11, 12, 13, 14, 90]] },
+    { id: 2, rows: [...firstTwoRows, [11, 16, 17, 18, 90]] },
+  ];
+  room.drawn = Array.from({ length: 89 }, (_, i) => i + 1);
+  const host = room.players[0];
+  room.winners[0].push({ id: host.id, name: host.name, avatar: host.avatar });
+  run('host', 'draw', { expected: 89 }, now);
+  assert.equal(room.phase, 'results');
+  assert.deepEqual(room.winners.map(group => group.map(p => p.name)), [
+    ['Ayberk'], ['Ayberk', 'Birlikte'], ['Ayberk', 'Birlikte'],
+  ]);
+  assert.equal(room.events.length, 4);
+  assert.equal(view(room, other, now, false).marks.length, 0);
+  run('host', 'draw', { expected: 89 }, now + 600);
+  assert.equal(room.drawn.length, 90);
+  assert.equal(room.events.length, 4);
+  const newcomer = join('İzleyici', now + 800);
+  assert.equal(newcomer.cardId, null);
+  run('İzleyici', 'emoji', { emoji: EMOJIS[0].key }, now + 900);
+  assert.equal(room.events.at(-1).player.id, newcomer.id);
+  run('host', 'next', {}, now + 1000);
+  assert.equal(room.round, 2);
+  assert.equal(room.players.length, 3);
+  assert.equal(room.cards.length, 40);
+  assert.ok(room.players.every(player => player.cardId === null && !player.ready && player.marks.length === 0));
+  assert.throws(() => run('host', 'draw', { round: 1, expected: 0 }), { status: 409 });
 });
 
 test('moderator grace period, reconnection, join order, voluntary transfer and empty-room expiry', () => {
@@ -175,4 +173,30 @@ test('reactions allow five fast clicks, ignore excess quietly, and recover when 
   run('host', 'emoji', { emoji: EMOJIS[8].key }, now + REACTION_WINDOW);
   assert.equal(room.events.at(-1).label, EMOJIS[8].key);
   assert.equal(view(room, host, now + REACTION_WINDOW, false).reactionWaitMs, 20);
+});
+
+test('the moderator names the team before starting and after a new round can keep or change it', () => {
+  const { room, run, join, now } = setup();
+  const guest = join('Dost');
+  const host = room.players[0];
+
+  run('host', 'card', { cardId: 1 });
+  run('Dost', 'card', { cardId: 2 });
+  run('host', 'ready', { ready: true });
+  run('host', 'ready', { ready: false });
+  assert.equal(view(room, guest, now, false).players[0].ready, false);
+  run('host', 'ready', { ready: true });
+  run('Dost', 'ready', { ready: true });
+  assert.throws(() => run('Dost', 'start', { teamName: 'Kar' }), { status: 403 });
+  assert.throws(() => run('host', 'start', { teamName: '   ' }), { status: 400 });
+  assert.throws(() => run('host', 'start', { teamName: 'A'.repeat(33) }), { status: 400 });
+  assert.equal(room.phase, 'lobby');
+  run('host', 'start', { teamName: '  Kar   Ekibi  ' });
+  assert.equal(view(room, guest, now, false).teamName, 'Kar Ekibi');
+  assert.throws(() => run('host', 'mode', { assisted: true }), { status: 400 });
+
+  room.phase = 'results';
+  run('host', 'next');
+  assert.equal(view(room, host, now, false).teamName, 'Kar Ekibi');
+  assert.ok(room.players.every(player => !player.ready));
 });

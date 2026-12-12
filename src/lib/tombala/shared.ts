@@ -29,7 +29,7 @@ export interface RoomView {
   code: string;
   revision: number;
   round: number;
-  assisted: boolean;
+  teamName: string;
   phase: 'lobby' | 'playing' | 'results';
   hostId: string;
   hostOnline: boolean;

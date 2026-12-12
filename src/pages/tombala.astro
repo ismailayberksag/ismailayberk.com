@@ -13,6 +13,8 @@ const page = {
   <main class="tombala" id="tombala">
     <canvas class="px village-art" data-village aria-hidden="true"></canvas>
 
+    <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular" hidden></ul>
+
     <header class="winter-header">
       <a class="btn btn-light" href="/">← Çalışma odası</a>
       <nav class="room-nav" data-room-nav aria-label="Oda kontrolleri" hidden>
@@ -25,18 +27,13 @@ const page = {
           <summary class="btn btn-light">Oda <span data-room-badge></span></summary>
           <div class="winter-panel room-menu-content">
             <p class="winter-note" data-room-note></p>
-              <div class="winter-actions" data-host-tools hidden>
-                <label data-mode-control>Oyun modu
-                  <select data-mode>
-                    <option value="assisted">Yardımlı</option>
-                    <option value="manual">Yardımsız</option>
-                  </select>
-                </label>
-                <label data-transfer-control>Moderatörlüğü devret
-                  <select data-transfer></select>
-                </label>
-                <button class="btn btn-light" data-action="transfer" type="button">Devret</button>
-              </div>
+            <div class="winter-actions" data-host-tools hidden>
+              <label>Moderatörlüğü devret
+                <select data-transfer></select>
+              </label>
+              <button class="btn btn-light" data-action="transfer" type="button">Devret</button>
+            </div>
+            <button class="btn btn-light" type="button" data-action="copy-code">Oda kodunu kopyala</button>
             <a class="btn btn-light" href="/tombala">Oda değiştir</a>
           </div>
         </details>
@@ -62,12 +59,6 @@ const page = {
         </fieldset>
         <div class="entry-actions">
           <div>
-            <label>Oyun modu
-              <select name="mode">
-                <option value="assisted">Yardımlı</option>
-                <option value="manual">Yardımsız</option>
-              </select>
-            </label>
             <button class="btn" type="submit" value="create">Oda kur</button>
           </div>
           <div>
@@ -79,8 +70,6 @@ const page = {
     </section>
 
     <div class="room" data-room hidden>
-      <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular"></ul>
-
       <section class="winter-panel personal-panel" aria-labelledby="card-title">
         <div class="winter-panel-title"><h2 id="card-title">Kartın</h2><span data-card-label hidden>Kart <span class="winter-number" data-card-id></span></span></div>
         <div class="winter-content">
@@ -89,9 +78,12 @@ const page = {
           <div class="winter-actions" data-lobby-actions hidden>
             <button class="btn btn-light" data-action="random" type="button">Rastgele kart al</button>
             <button class="btn btn-light" data-action="pool" type="button" aria-controls="card-pool" aria-expanded="false">Boştaki kartlardan seç</button>
-            <button class="btn btn-light" data-action="ready" type="button">Hazırım</button>
-            <button class="btn" data-action="start" type="button">Turu başlat</button>
+            <button class="btn ready-button" data-action="ready" type="button" aria-pressed="false">Hazır</button>
           </div>
+          <form class="winter-actions team-start" data-start-form hidden>
+            <label>Ekip adı <input name="teamName" required maxlength="64" /></label>
+            <button class="btn" type="submit">Turu başlat</button>
+          </form>
           <div class="card-pool" id="card-pool" data-pool hidden></div>
         </div>
       </section>
@@ -111,9 +103,9 @@ const page = {
       </section>
 
       <section class="winter-panel results-panel" data-results hidden aria-labelledby="results-title">
-        <div class="winter-panel-title"><h2 id="results-title">Tur sonucu</h2></div>
+        <div class="winter-panel-title"><h2 id="results-title" data-results-title></h2></div>
         <div class="winter-content">
-          <div class="podium" data-podium></div>
+          <div class="winner-card"><h3 data-winner-label>Kazanan</h3><ul data-winners></ul></div>
           <div class="winter-actions">
             <button class="btn btn-light" data-action="png" type="button">Sonucu PNG indir</button>
             <button class="btn" data-action="next" type="button">Yeni tur</button>

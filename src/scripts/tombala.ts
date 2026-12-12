@@ -1,6 +1,6 @@
 import { EMOJIS, REACTION_LIMIT, STAGES, type Card, type RoomView } from '../lib/tombala/shared';
 import { avatarCanvas, winterVillage } from './winter-art';
-import { PODIUM, podiumImage } from './tombala-podium';
+import { winnerImage } from './tombala-podium';
 
 const root = document.querySelector<HTMLElement>('#tombala')!;
 const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
@@ -8,7 +8,11 @@ const form = find<HTMLFormElement>('[data-entry-form]');
 const entry = find('[data-entry]');
 const roomPanel = find('[data-room]');
 const message = find('[data-message]');
-const mode = find<HTMLSelectElement>('[data-mode]');
+const startForm = find<HTMLFormElement>('[data-start-form]');
+const startButton = startForm.querySelector<HTMLButtonElement>('button[type=submit]')!;
+const teamName = startForm.elements.namedItem('teamName') as HTMLInputElement;
+const villagersLayer = find('[data-villagers]');
+const header = find('.winter-header');
 const transfer = find<HTMLSelectElement>('[data-transfer]');
 const pool = find('[data-pool]');
 const button = (action: string) => find<HTMLButtonElement>('[data-action="' + action + '"]');
@@ -61,7 +65,19 @@ let reactionQueue = Promise.resolve();
 let pendingReactions = 0;
 let reactionsResumeAt = 0;
 
-winterVillage(find<HTMLCanvasElement>('[data-village]'));
+winterVillage(find<HTMLCanvasElement>('[data-village]'), top => {
+  villagersLayer.style.top = top + 'px';
+  positionRoom();
+});
+const squareObserver = new ResizeObserver(positionRoom);
+squareObserver.observe(villagersLayer);
+squareObserver.observe(header);
+
+function positionRoom() {
+  const squareBottom = (parseFloat(villagersLayer.style.top) || 0) + villagersLayer.offsetHeight;
+  const headerBottom = header.offsetTop + header.offsetHeight;
+  roomPanel.style.marginTop = Math.max(0, squareBottom - headerBottom + 14) + 'px';
+}
 root.querySelectorAll<HTMLElement>('[data-avatar-choice]').forEach(node => {
   node.prepend(avatarCanvas(Number(node.dataset.avatarChoice)));
 });
@@ -104,7 +120,7 @@ function cardGrid(card: Card, game?: RoomView) {
   grid.className = 'card-grid';
   for (const value of card.rows.flat()) {
     const marked = !!game?.marks.includes(value);
-    const available = !!game && !!value && !game.assisted && !marked && game.drawn.includes(value);
+    const available = !!game && !!value && !marked && game.drawn.includes(value);
     const cell = available ? elem('button', String(value)) : elem('span', value ? String(value) : undefined);
     if (!value) cell.className = 'blank';
     if (marked) { cell.className = 'marked'; cell.setAttribute('aria-label', value + ' kapalı'); }
@@ -125,6 +141,7 @@ function renderPlayers(current: RoomView) {
     const villagers = current.players.map(player => {
       const item = elem('li');
       item.classList.toggle('offline', !player.online);
+      if (current.phase === 'lobby') item.dataset.ready = String(player.online && player.ready);
       const title = player.id === current.hostId ? ' · Moderatör' : '';
       const state = !player.online ? ' · Bağlantı kesildi'
         : current.phase === 'lobby' ? (player.ready ? ' · Hazır' : ' · Bekliyor')
@@ -135,7 +152,7 @@ function renderPlayers(current: RoomView) {
       item.append(nickname, avatarCanvas(player.avatar));
       return item;
     });
-    find('[data-villagers]').replaceChildren(...villagers);
+    villagersLayer.replaceChildren(...villagers);
   });
   const candidates = current.players.filter(player => player.online && player.id !== current.me);
   refreshPart('transfer', candidates.map(({ id, name }) => [id, name]), () => {
@@ -166,19 +183,12 @@ function renderBoard(current: RoomView) {
   refreshPart('stage-winners', current.winners, () => {
     find('[data-stage-winners]').replaceChildren(...current.winners.flatMap((winners, index) =>
       winners.length ? [elem('li', STAGES[index] + ' ' + winners.map(person => person.name).join(', '))] : []));
-    find('[data-podium]').replaceChildren(...PODIUM.map(({ stage, place, height, color }) => {
-      const step = elem('div');
-      step.className = 'podium-step';
-      step.style.setProperty('--height', height + 'px');
-      step.style.setProperty('--step-color', color);
-      const names = elem('ul');
-      current.winners[stage].forEach(winner => {
-        const name = elem('li');
-        name.append(avatarCanvas(winner.avatar), elem('span', winner.name));
-        names.append(name);
-      });
-      step.append(names, elem('strong', place + '. ' + STAGES[stage]));
-      return step;
+    const winners = current.winners[2];
+    setText('[data-winner-label]', winners.length > 1 ? 'Kazananlar' : 'Kazanan');
+    find('[data-winners]').replaceChildren(...winners.map(winner => {
+      const name = elem('li');
+      name.append(avatarCanvas(winner.avatar), elem('span', winner.name));
+      return name;
     }));
   });
 }
@@ -214,28 +224,26 @@ function render(current: RoomView) {
   const candidates = renderPlayers(current);
   entry.hidden = true;
   roomPanel.hidden = false;
+  villagersLayer.hidden = false;
   find('[data-room-nav]').hidden = false;
   find('[data-reactions]').hidden = false;
   setText('[data-room-badge]', current.code);
-  setText('[data-room-title]', (lobby ? 'Lobi' : 'Oyun') + ' · Tur ' + current.round);
-  setText('[data-room-summary]', current.players.filter(player => player.online).length + '/20 bağlı · ' +
-    (current.assisted ? 'Yardımlı' : 'Yardımsız'));
+  setText('[data-room-title]', current.teamName || 'Meydan');
+  setText('[data-room-summary]', current.players.filter(player => player.online).length + '/20 bağlı');
   const moderator = current.players.find(player => player.id === current.hostId)!;
   const hostStatus = current.hostOnline ? 'Moderatör ' + moderator.name + '.'
     : 'Moderatörün bağlantısı kesildi. Dönmezse yetki devredilecek.';
   setText('[data-room-note]', hostStatus + (lobby ? ' Bağlı herkes kartını seçip hazır olduğunda tur başlayabilir.' : ''));
-  find('[data-host-tools]').hidden = !host || (!lobby && !candidates);
-  find('[data-mode-control]').hidden = !lobby;
-  if (document.activeElement !== mode) mode.value = current.assisted ? 'assisted' : 'manual';
-  find('[data-transfer-control]').hidden = !candidates;
-  button('transfer').hidden = !candidates;
+  find('[data-host-tools]').hidden = !host || !candidates;
 
   find('[data-lobby-actions]').hidden = !lobby;
   button('ready').disabled = !current.card;
-  button('ready').textContent = me.ready ? 'Hazır değilim' : 'Hazırım';
   button('ready').setAttribute('aria-pressed', String(me.ready));
-  button('start').hidden = !host;
-  button('start').disabled = !ready;
+  startForm.hidden = !host || !lobby;
+  refreshPart('team-name', [current.code, current.round, current.hostId], () => {
+    teamName.value = current.teamName;
+  });
+  startButton.disabled = !ready;
   button('pool').setAttribute('aria-expanded', String(browsing));
   pool.hidden = !browsing;
   find('[data-card-label]').hidden = !current.card;
@@ -243,8 +251,8 @@ function render(current: RoomView) {
   setText('[data-card-note]', lobby
     ? (current.card ? 'Tur başlamadan kartını değiştirebilirsin.' : 'Havuzdan bir kart seç veya rastgele kart al.')
     : !current.card ? 'Bu turu izliyorsun. Yeni turda kart seçebilirsin.'
-    : current.assisted ? 'Çekilen sayılar otomatik kapanır.' : 'Çekilen sayıları dokunarak kapat.');
-  refreshPart('personal', [current.card, current.marks, current.assisted, lobby, lobby ? [] : current.drawn], () => {
+    : 'Çekilen sayıları dokunarak kapat.');
+  refreshPart('personal', [current.card, current.marks, lobby, lobby ? [] : current.drawn], () => {
     find('[data-card]').replaceChildren(...(current.card ? [cardGrid(current.card, current)] : []));
   });
   refreshPart('pool', [browsing, current.round, current.pool], () => {
@@ -267,6 +275,8 @@ function render(current: RoomView) {
 
   find('[data-stones]').hidden = lobby;
   find('[data-results]').hidden = current.phase !== 'results';
+  find('[data-stage-winners]').hidden = current.phase === 'results';
+  setText('[data-results-title]', current.teamName);
   button('draw').hidden = !host || current.phase !== 'playing';
   button('next').hidden = !host;
   renderBoard(current);
@@ -285,7 +295,8 @@ function connectionError(error: unknown, recovery: boolean) {
     find('[data-room-nav]').hidden = true;
     find('[data-reactions]').hidden = true;
     find<HTMLDetailsElement>('.room-menu').open = false;
-    find('[data-villagers]').replaceChildren();
+    villagersLayer.hidden = true;
+    villagersLayer.replaceChildren();
     entry.hidden = false;
   }
   const unavailable = !(error instanceof RequestError) || error.status >= 500;
@@ -317,8 +328,7 @@ form.addEventListener('submit', async event => {
   save(storage, token);
   try {
     notice();
-    await request(action, { name: String(formData.get('name')), avatar: Number(formData.get('avatar')),
-      assisted: formData.get('mode') === 'assisted' });
+    await request(action, { name: String(formData.get('name')), avatar: Number(formData.get('avatar')) });
     code = room!.code;
     save(ts(code), token);
     if (action === 'create') save(storage, createToken());
@@ -345,10 +355,6 @@ async function act(action: string, input: Record<string, unknown> = {}, control?
     await request(action, { ...input, round });
   } catch (error) {
     connectionError(error, true);
-    if (room) {
-      mode.value = room.assisted ? 'assisted' : 'manual';
-      render(room);
-    }
   } finally {
     inAction = false;
     if (control) control.disabled = false;
@@ -367,7 +373,13 @@ function sendReaction(emoji: string, current: RoomView) {
   }).finally(() => { pendingReactions--; });
 }
 
-mode.addEventListener('change', () => void act('mode', { assisted: mode.value === 'assisted' }));
+startForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (!room || inAction || startButton.disabled) return;
+  preferStart = true;
+  await act('start', { teamName: teamName.value }, startButton);
+  preferStart = false;
+});
 root.addEventListener('click', async event => {
   const control = (event.target as Element).closest<HTMLButtonElement>('button[data-action]');
   if (!room || !control || control.disabled) return;
@@ -376,20 +388,24 @@ root.addEventListener('click', async event => {
   if (action === 'emoji') { if (value) sendReaction(value, room); return; }
   if (inAction) return;
   switch (action) {
-    case 'invite': {
-      const url = new URL('/tombala?oda=' + room.code, location.origin).href;
-      try { await navigator.clipboard.writeText(url); notice('Davet bağlantısı kopyalandı.'); }
-      catch { notice(url); }
+    case 'invite':
+    case 'copy-code': {
+      const onlyCode = action === 'copy-code';
+      const value = onlyCode ? room.code : new URL('/tombala?oda=' + room.code, location.origin).href;
+      try {
+        await navigator.clipboard.writeText(value);
+        notice(onlyCode ? 'Oda kodu kopyalandı.' : 'Davet bağlantısı kopyalandı.');
+      } catch { notice(value); }
       break;
     }
     case 'png': {
       const result = room;
       control.disabled = true;
       try {
-        const url = URL.createObjectURL(await podiumImage(result));
+        const url = URL.createObjectURL(await winnerImage(result));
         const link = elem('a');
         link.href = url;
-        link.download = 'tombala-' + result.code + '-tur-' + result.round + '.png';
+        link.download = 'tombala-sonucu.png';
         root.append(link);
         link.click();
         link.remove();
@@ -406,11 +422,6 @@ root.addEventListener('click', async event => {
     case 'random': await act('card', { cardId: null }, control); break;
     case 'pick': await act('card', { cardId: Number(value) }, control); break;
     case 'ready': await act('ready', { ready: !room.players.find(p => p.id === room!.me)!.ready }, control); break;
-    case 'start':
-      preferStart = true;
-      await act(action, {}, control);
-      preferStart = false;
-      break;
     case 'draw': await act(action, { expected: room.drawn.length }, control); break;
     case 'mark': await act(action, { number: Number(value) }, control); break;
     case 'transfer': await act(action, { playerId: transfer.value }, control); break;

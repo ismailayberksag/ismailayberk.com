@@ -125,6 +125,110 @@ function sleigh(ctx: Ctx, x: number, y: number, t: number) {
   rect(ctx, x + 67, y + 2, 2, 1, '#f19892');
 }
 
+function gift(ctx: Ctx, x: number, y: number, w: number, h: number, color: string, ribbon: string) {
+  rect(ctx, x - 1, y - 1, w + 2, h + 2, outline);
+  rect(ctx, x, y, w, h, color);
+  rect(ctx, x, y + 2, w, 2, ribbon);
+  rect(ctx, x + Math.floor(w / 2), y, 2, h, ribbon);
+  rect(ctx, x + Math.floor(w / 2) - 2, y - 2, 6, 2, ribbon);
+}
+
+function plazaTree(ctx: Ctx, x: number, y: number, time: number) {
+  for (const [dx, dy, size] of [[-14, -93, 7], [12, -97, 5], [-10, -110, 4], [9, -108, 4]]) {
+    rect(ctx, x + dx, y + dy, size, 1, '#ffe59db8');
+    rect(ctx, x + dx + Math.floor(size / 2), y + dy - 2, 1, 5, '#fff3b1');
+  }
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1.5, 1.5);
+  drawTree(ctx, 0, 0, time);
+  ctx.restore();
+
+  rect(ctx, x - 59, y + 8, 118, 4, '#a3bfd2');
+  const packages = [
+    [-56, -9, 15, 17, '#8b5fd1', '#ffe184'], [-41, -16, 14, 14, '#c64065', '#ffd884'],
+    [35, -17, 13, 17, '#387fa7', '#f7d56b'], [49, -6, 12, 13, '#e98346', '#f9e3a1'],
+    [-49, 1, 13, 9, '#247d83', '#fbb5a0'], [-33, 1, 15, 11, '#d94865', '#ffe184'],
+    [-16, 4, 13, 9, '#5d69b7', '#f1ca7c'], [0, 1, 13, 11, '#289e6c', '#f7df82'],
+    [15, 3, 16, 10, '#d6445b', '#f6ca62'], [34, 2, 14, 12, '#aa54bf', '#ffdb85'],
+  ] as const;
+  for (const [dx, dy, w, h, color, ribbon] of packages) gift(ctx, x + dx, y + dy, w, h, color, ribbon);
+}
+
+function santa(ctx: Ctx, x: number, y: number) {
+  rect(ctx, x - 8, y + 1, 48, 3, '#a3bfd2');
+  rect(ctx, x + 12, y - 31, 24, 29, outline);
+  rect(ctx, x + 8, y - 26, 33, 20, outline);
+  rect(ctx, x + 14, y - 29, 20, 25, '#a66a43');
+  rect(ctx, x + 10, y - 24, 29, 16, '#bd8252');
+  rect(ctx, x + 30, y - 24, 8, 17, '#835135');
+  rect(ctx, x + 18, y - 34, 12, 5, '#d29352');
+  rect(ctx, x + 18, y - 31, 12, 2, '#f7cb73');
+  gift(ctx, x + 24, y - 32, 8, 7, '#bb4058', '#ffdc75');
+
+  rect(ctx, x - 6, y - 28, 23, 24, outline);
+  rect(ctx, x - 4, y - 25, 19, 19, '#e44056');
+  rect(ctx, x - 4, y - 15, 19, 4, '#392329');
+  rect(ctx, x + 3, y - 16, 5, 6, '#f8cd63');
+  rect(ctx, x - 3, y - 7, 17, 3, '#fff3dc');
+  rect(ctx, x - 5, y - 4, 8, 6, outline);
+  rect(ctx, x + 8, y - 4, 8, 6, outline);
+  rect(ctx, x - 1, y - 40, 14, 15, outline);
+  rect(ctx, x + 1, y - 38, 10, 8, '#f4b98e');
+  rect(ctx, x, y - 33, 12, 6, '#fff3dc');
+  rect(ctx, x + 3, y - 27, 6, 3, '#e5e5db');
+  rect(ctx, x + 3, y - 36, 2, 2, outline);
+  rect(ctx, x + 8, y - 36, 2, 2, outline);
+  rect(ctx, x - 3, y - 42, 18, 4, '#fff3dc');
+  rect(ctx, x, y - 48, 12, 6, '#db3f54');
+  rect(ctx, x + 4, y - 51, 10, 4, '#db3f54');
+  rect(ctx, x + 13, y - 50, 4, 4, '#fff3dc');
+}
+
+function olaf(ctx: Ctx, x: number, y: number) {
+  const snow = '#fffdf5', shade = '#b0cfdf', branch = '#704634';
+  rect(ctx, x - 11, y + 1, 23, 3, '#a3bfd2');
+  rect(ctx, x - 9, y - 11, 18, 12, shade);
+  rect(ctx, x - 7, y - 13, 14, 13, snow);
+  rect(ctx, x - 7, y - 23, 14, 13, shade);
+  rect(ctx, x - 6, y - 24, 12, 13, snow);
+  rect(ctx, x - 8, y - 40, 17, 18, shade);
+  rect(ctx, x - 7, y - 43, 15, 18, snow);
+  rect(ctx, x - 5, y - 27, 11, 6, snow);
+  rect(ctx, x - 4, y - 37, 3, 3, outline);
+  rect(ctx, x + 3, y - 37, 3, 3, outline);
+  rect(ctx, x + 1, y - 33, 13, 3, '#f58d3c');
+  rect(ctx, x + 11, y - 32, 5, 1, '#f9a54a');
+  rect(ctx, x - 4, y - 29, 11, 4, outline);
+  rect(ctx, x, y - 29, 4, 3, snow);
+  for (const dy of [-19, -12, -6]) rect(ctx, x, y + dy, 2, 2, outline);
+  for (const dx of [-4, 0, 4]) rect(ctx, x + dx, y - 48 + Math.abs(dx) / 2, 1, 6, branch);
+  rect(ctx, x - 15, y - 25, 9, 2, branch);
+  rect(ctx, x - 16, y - 29, 2, 6, branch);
+  rect(ctx, x + 6, y - 22, 11, 2, branch);
+  rect(ctx, x + 15, y - 28, 2, 7, branch);
+}
+
+function feedingBird(ctx: Ctx, x: number, y: number, time: number) {
+  const peck = Math.floor(time * 4) % 7 < 3;
+  for (const [dx, dy] of [[5, 0], [9, 2], [12, 0], [16, 3], [20, 1]]) {
+    rect(ctx, x + dx, y + dy, 2, 1, '#ba8a51');
+  }
+  rect(ctx, x - 9, y - 8, 12, 6, outline);
+  rect(ctx, x - 8, y - 7, 11, 4, '#699bb4');
+  rect(ctx, x - 6, y - 5, 7, 3, '#cbdde2');
+  rect(ctx, x - 13, y - 10, 5, 3, '#4c728e');
+  rect(ctx, x - 5, y - 2, 2, 2, '#c4854b');
+  rect(ctx, x + 1, y - 2, 2, 2, '#c4854b');
+  const head = y - (peck ? 6 : 12);
+  rect(ctx, x + 2, head, 7, 6, outline);
+  rect(ctx, x + 3, head + 1, 5, 4, '#829eb5');
+  rect(ctx, x + 6, head + 2, 1, 1, outline);
+  rect(ctx, x + 8, head + (peck ? 5 : 3), 4, 2, '#dfa64c');
+  rect(ctx, x + 2, head - 2, 6, 2, '#ec7952');
+  rect(ctx, x + 2, head, 7, 1, '#fff3dc');
+}
+
 const animals = [
   {
     coat: '#aa6545', light: '#e8a977', hat: '#e53656', head: 17, legs: [5, 12], speed: 12, offset: .22, lane: .035,
@@ -183,6 +287,22 @@ const animals = [
       '..#######......',
     ],
   },
+  {
+    coat: '#f4bf43', light: '#ffe78c', hat: '#e86e9d', head: 9, legs: [4, 7], speed: 12, offset: .35, lane: .10,
+    sprite: ['......####..', '.....#ll#b#.', '....##lllbo.', '...#bllllo..', '..#blll#....', '...#####....'],
+  },
+  {
+    coat: '#fff3d9', light: '#e5d3b1', hat: '#c15bbf', head: 11, legs: [4, 8], speed: 9, offset: .31, lane: .13,
+    sprite: ['..........oo...', '.........#ll#..', '.#......#b#oo..', '##....###bboo..', '.#####bbbb#....', '..#bbbblbb#....', '...#######.....'],
+  },
+  {
+    coat: '#f6eedc', light: '#3e3949', hat: '#49a969', head: 12, legs: [4, 10], speed: 7, offset: .12, lane: .50,
+    sprite: ['.........#...#..', '........#######.', '.......#blblbb#.', '...#####bl#lbb#.', '..#bbbl##bbbb#..', '.#bbbbbll####...', '.#bbbbbllll#....', '..#llllbll#.....', '...#######......'],
+  },
+  {
+    coat: '#4b526d', light: '#fff6e0', hat: '#428cc9', head: 8, legs: [4, 8], speed: 8, offset: .85, lane: .49,
+    sprite: ['.....#####.....', '....#bbb#b#....', '....#bllboo....', '....#llll#.....', '...#bllllb#....', '..#bbllllbb#...', '...#bllllb#....', '....######.....'],
+  },
 ];
 
 function drawAnimal(ctx: Ctx, animal: typeof animals[number], x: number, y: number, time: number, direction: number) {
@@ -197,7 +317,7 @@ function drawAnimal(ctx: Ctx, animal: typeof animals[number], x: number, y: numb
     rect(ctx, leg + step, feet - 1, 3, 3 + step, outline);
     rect(ctx, leg + step, feet - 1, 2, 2, animal.coat);
   }
-  const colors: Record<string, string> = { '#': outline, b: animal.coat, l: animal.light };
+  const colors: Record<string, string> = { '#': outline, b: animal.coat, l: animal.light, o: '#d68e44' };
   animal.sprite.forEach((row, dy) => [...row].forEach((pixel, dx) => {
     if (pixel !== '.') rect(ctx, dx, dy, 1, 1, colors[pixel]);
   }));
@@ -210,7 +330,7 @@ function drawAnimal(ctx: Ctx, animal: typeof animals[number], x: number, y: numb
   ctx.restore();
 }
 
-export function winterVillage(canvas: HTMLCanvasElement) {
+export function winterVillage(canvas: HTMLCanvasElement, positionPlayers: (top: number) => void) {
   const sky = document.createElement('canvas');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let draw: (time: number) => void;
@@ -225,6 +345,7 @@ export function winterVillage(canvas: HTMLCanvasElement) {
     const h = Math.max(1, Math.round(clientHeight / scale));
     const center = Math.round(w / 2);
     const ground = Math.max(100, Math.round(h * (clientWidth <= 720 ? .25 : .36)));
+    positionPlayers(Math.round((ground + 29) * clientHeight / h));
     const layer = pixelCanvas(sky, w, h);
     const ctx = pixelCanvas(canvas, w, h);
     const random = rng(2012);
@@ -274,7 +395,11 @@ export function winterVillage(canvas: HTMLCanvasElement) {
       ctx.drawImage(sky, 0, 0);
       const fly = (time + 17) % 27;
       if (!reduced.matches && fly > 21) sleigh(ctx, -75 + (fly - 21) * (w + 75) / 6, 31 + Math.sin(fly * .9) * 5, time);
-      drawTree(ctx, center, ground + 12, time);
+      plazaTree(ctx, center, ground + 14, time);
+      const flank = Math.min(108, Math.round(w * .26));
+      santa(ctx, center - flank - 9, ground + 24);
+      olaf(ctx, center + flank, ground + 23);
+      feedingBird(ctx, center + flank - 27, ground + 34, time);
       animals.forEach(animal => {
         const track = w + 28;
         const distance = (time * animal.speed + track * animal.offset) % (track * 2);
