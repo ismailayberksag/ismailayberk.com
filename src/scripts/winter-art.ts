@@ -330,7 +330,7 @@ function drawAnimal(ctx: Ctx, animal: typeof animals[number], x: number, y: numb
   ctx.restore();
 }
 
-export function winterVillage(canvas: HTMLCanvasElement, positionPlayers: (top: number) => void) {
+export function winterVillage(canvas: HTMLCanvasElement, positionPlayers?: (top: number) => void) {
   const sky = document.createElement('canvas');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   let draw: (time: number) => void;
@@ -345,7 +345,7 @@ export function winterVillage(canvas: HTMLCanvasElement, positionPlayers: (top: 
     const h = Math.max(1, Math.round(clientHeight / scale));
     const center = Math.round(w / 2);
     const ground = Math.max(100, Math.round(h * (clientWidth <= 720 ? .25 : .36)));
-    positionPlayers(Math.round((ground + 29) * clientHeight / h));
+    positionPlayers?.(Math.round((ground + 29) * clientHeight / h));
     const layer = pixelCanvas(sky, w, h);
     const ctx = pixelCanvas(canvas, w, h);
     const random = rng(2012);
