@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import { AVATARS, EMOJIS } from '../lib/tombala/shared';
+import '../styles/winter-village.css';
 import '../styles/tombala.css';
 
 const musicUrl = Object.values(import.meta.glob<string>('../assets/tombala-music.mp3', {
@@ -16,7 +17,7 @@ const page = {
 };
 ---
 <Base lang="tr" page={page}>
-  <main class="tombala" id="tombala">
+  <main class="winter-page tombala" id="tombala">
     <canvas class="px village-art" data-village aria-hidden="true"></canvas>
 
     <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular" hidden></ul>

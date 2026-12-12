@@ -1,0 +1,61 @@
+---
+import Base from '../layouts/Base.astro';
+import '../styles/winter-village.css';
+
+const page = {
+  title: 'Oyunlar',
+  description: 'Karlı köy meydanında bir oyun seç.',
+  path: '/oyunlar',
+};
+
+const games = [
+  { name: 'Tombala', href: '/tombala' },
+];
+---
+<Base lang="tr" page={page}>
+  <main class="winter-page games-hub">
+    <canvas class="px village-art" data-games-village aria-hidden="true"></canvas>
+    <a class="btn btn-light home-link" href="/">← Çalışma odası</a>
+
+    <nav class="game-links" aria-label="Oyunlar">
+      {games.map(({ name, href }) => <a class="btn game-link" href={href}>{name}</a>)}
+    </nav>
+  </main>
+</Base>
+
+<script>
+  import { winterVillage } from '../scripts/winter-art';
+
+  const village = document.querySelector<HTMLCanvasElement>('[data-games-village]');
+  if (village) winterVillage(village);
+</script>
+
+<style>
+  .games-hub {
+    display: grid;
+    align-content: start;
+    padding: 12px clamp(10px, 3vw, 40px) 32px;
+  }
+
+  .home-link {
+    justify-self: start;
+    min-height: 32px;
+    padding: 4px 8px;
+    font-size: 13px;
+  }
+
+  .game-links {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 16px;
+    margin-top: clamp(140px, 52svh, 630px);
+  }
+
+  .game-link {
+    justify-content: center;
+    min-width: 172px;
+    min-height: 50px;
+    font-size: clamp(20px, 3.5vw, 27px);
+  }
+</style>

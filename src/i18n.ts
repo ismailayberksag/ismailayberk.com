@@ -5,7 +5,7 @@ export type Lang = 'tr' | 'en';
 export const profile = {
   name: 'İsmail Ayberk Sağ',
   shortName: 'İsmail Ayberk',
-  title: 'Full Stack & AI Developer',
+  title: 'Software Developer Intern & AI Developer',
   github: 'https://github.com/ismailayberksag',
   linkedin: 'https://www.linkedin.com/in/ismailayberksag/',
   youtube: 'https://www.youtube.com/@ayberkdev',
@@ -58,7 +58,7 @@ export const content = {
     meta: {
       title: `${profile.name} — ${profile.title}`,
       description:
-        'Doğuş Teknoloji\'de Software Developer. Farklı projelerde LLM, RAG ve bilgisayarlı görü tabanlı yapay zekâ çözümleri geliştiriyorum.',
+        'Doğuş Teknoloji\'de Software Developer Intern. Farklı projelerde LLM, RAG ve bilgisayarlı görü tabanlı yapay zekâ çözümleri geliştiriyorum.',
     },
     badge: { role: profile.title },
     menu: { open: 'Menüyü aç', close: 'Menüyü kapat' },
@@ -66,7 +66,7 @@ export const content = {
     langSwitch: { label: 'EN', href: '/en/', aria: 'Switch to English' },
     hero: {
       greeting: 'Merhaba, ben İsmail Ayberk.',
-      text: 'Doğuş Teknoloji\'de Software Developer olarak çalışıyorum. Bunun yanında AI Developer olarak çeşitli projeler üzerinde çalışıyorum.',
+      text: 'Doğuş Teknoloji\'de Software Developer Intern olarak çalışıyorum. Bunun yanında AI Developer olarak çeşitli projeler üzerinde çalışıyorum.',
       hint: 'Aşağı kaydır ya da odadaki işaretli nesnelere tıkla.',
       scroll: 'kaydır',
       sceneLabel: 'Piksel-art bir çalışma odası: pencerede Konya silüeti, masada bilgisayar, rafta İHA ve kupa, köşede 3D yazıcı.',
@@ -76,7 +76,7 @@ export const content = {
       file: 'hakkimda.txt',
       heading: 'Hakkımda',
       paragraphs: [
-        'Konya Teknik Üniversitesi\'nde Bilgisayar Mühendisliği okuyorum ve Doğuş Teknoloji\'de Full Stack Developer olarak çalışıyorum.',
+        'Konya Teknik Üniversitesi\'nde Bilgisayar Mühendisliği okuyorum ve Doğuş Teknoloji\'de Software Developer Intern olarak çalışıyorum.',
         'İş dışında yapay zekâ projeleri geliştiriyorum. Kurucu ortağı olduğum Decyra\'da sentetik personalar ve LLM tabanlı karar simülasyonu üzerinde çalışıyorum. Translation Feedback App\'te yerel bir LLM ve açıklanabilir yapay zekâ ile çeviri geri bildirimi üreten sistemin mimarisini kurup canlıya aldım. Aila\'da ise işletmelere göre özelleştirilebilen asistan robotun backend, gömülü sistem ve donanım tarafında yer alıyorum.',
         'KTÜN Yapay Zekâ ve Veri Bilimi Laboratuvarı\'nda başkan yardımcısıyım. Ekip koordinasyonu yapıyor, yeni üyelere Python ve bilgisayarlı görü eğitimi veriyorum.',
       ],
@@ -93,7 +93,7 @@ export const content = {
       now: 'ŞU AN',
       items: [
         {
-          role: 'Full Stack Developer',
+          role: 'Software Developer Intern',
           org: 'Doğuş Teknoloji',
           period: 'Günümüz',
           text: 'Kurumsal uygulamaların backend ve frontend geliştirmesinde çalışıyorum.',
@@ -254,7 +254,7 @@ export const content = {
     meta: {
       title: `${profile.name} — ${profile.title}`,
       description:
-        'Software Developer at Doğuş Teknoloji. I build AI solutions with LLMs, RAG and computer vision across different projects.',
+        'Software Developer Intern at Doğuş Teknoloji. I build AI solutions with LLMs, RAG and computer vision across different projects.',
     },
     badge: { role: profile.title },
     menu: { open: 'Open menu', close: 'Close menu' },
@@ -262,7 +262,7 @@ export const content = {
     langSwitch: { label: 'TR', href: '/', aria: 'Türkçe\'ye geç' },
     hero: {
       greeting: 'Hi, I\'m İsmail Ayberk.',
-      text: 'I work as a Software Developer at Doğuş Teknoloji. Alongside that, I work as an AI Developer on various projects.',
+      text: 'I work as a Software Developer Intern at Doğuş Teknoloji. Alongside that, I work as an AI Developer on various projects.',
       hint: 'Scroll down, or click the marked objects in the room.',
       scroll: 'scroll',
       sceneLabel: 'A pixel-art workroom: Konya skyline in the window, a computer on the desk, a drone and a trophy on the shelf, a 3D printer in the corner.',
@@ -272,7 +272,7 @@ export const content = {
       file: 'about.txt',
       heading: 'About',
       paragraphs: [
-        'I study Computer Engineering at Konya Technical University and work as a Full Stack Developer at Doğuş Teknoloji.',
+        'I study Computer Engineering at Konya Technical University and work as a Software Developer Intern at Doğuş Teknoloji.',
         'Outside of work, I build AI projects. At Decyra, which I co-founded, I work on synthetic personas and LLM-based decision simulation. For Translation Feedback App, I designed and shipped the architecture of a system that generates translation feedback with a local LLM and explainable AI. At Aila, I work on the backend, embedded and hardware side of an assistant robot that can be customized for each business.',
         'I\'m vice president of the KTÜN AI & Data Science Lab, where I coordinate teams and teach Python and computer vision to new members.',
       ],
@@ -289,7 +289,7 @@ export const content = {
       now: 'NOW',
       items: [
         {
-          role: 'Full Stack Developer',
+          role: 'Software Developer Intern',
           org: 'Doğuş Teknoloji',
           period: 'Present',
           text: 'Working on backend and frontend development of enterprise applications.',
