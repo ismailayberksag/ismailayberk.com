@@ -45,13 +45,6 @@ const tags = {
   saw: ['Python', 'Object Detection', 'Classification', 'PyQt', 'Industrial AI'],
 } as const;
 
-export const skills = [
-  { key: 'backend', items: ['.NET 8', 'ASP.NET Core', 'C#', 'EF Core', 'Clean Architecture', 'REST API', 'Next.js', 'TypeScript', 'JWT · RBAC'] },
-  { key: 'ai', items: ['Python', 'LLM', 'RAG', 'LangGraph', 'RAGAS', 'XAI', 'YOLO', 'RT-DETR', 'Pose Estimation', 'SLAM'] },
-  { key: 'data', items: ['PostgreSQL', 'Supabase', 'SQL', 'Firebase'] },
-  { key: 'tools', items: ['Docker', 'Git', 'Vercel', 'Swagger / OpenAPI', 'Qt / PyQt', 'IoT', 'RFID', '3D Modeling'] },
-] as const;
-
 export const content = {
   tr: {
     htmlLang: 'tr',
@@ -62,7 +55,7 @@ export const content = {
     },
     badge: { role: profile.title },
     menu: { open: 'Menüyü aç', close: 'Menüyü kapat' },
-    nav: { about: 'Hakkımda', experience: 'Deneyim', projects: 'Projeler', skills: 'Yetkinlikler', beyond: 'Kod Dışında', contact: 'İletişim' },
+    nav: { about: 'Hakkımda', experience: 'Deneyim', projects: 'Projeler', beyond: 'Kod Dışında', contact: 'İletişim' },
     langSwitch: { label: 'EN', href: '/en/', aria: 'Switch to English' },
     hero: {
       greeting: 'Merhaba, ben İsmail Ayberk.',
@@ -70,7 +63,7 @@ export const content = {
       hint: 'Aşağı kaydır ya da odadaki işaretli nesnelere tıkla.',
       scroll: 'kaydır',
       sceneLabel: 'Piksel-art bir çalışma odası: pencerede Konya silüeti, masada bilgisayar, rafta İHA ve kupa, köşede 3D yazıcı.',
-      hotspots: { monitor: 'Hakkımda', drone: 'Yetkinlikler', trophy: 'Deneyim', printer: 'Projeler' },
+      hotspots: { monitor: 'Hakkımda', trophy: 'Deneyim', printer: 'Projeler' },
     },
     about: {
       file: 'hakkimda.txt',
@@ -224,11 +217,6 @@ export const content = {
         },
       ] satisfies Project[],
     },
-    skills: {
-      file: 'envanter',
-      heading: 'Yetkinlikler',
-      groups: { backend: 'Backend & Web', ai: 'Yapay Zekâ', data: 'Veri & Bulut', tools: 'DevOps & Donanım' },
-    },
     beyond: {
       file: 'kod-disinda/',
       heading: 'Kod Dışında',
@@ -258,7 +246,7 @@ export const content = {
     },
     badge: { role: profile.title },
     menu: { open: 'Open menu', close: 'Close menu' },
-    nav: { about: 'About', experience: 'Experience', projects: 'Projects', skills: 'Skills', beyond: 'Beyond Code', contact: 'Contact' },
+    nav: { about: 'About', experience: 'Experience', projects: 'Projects', beyond: 'Beyond Code', contact: 'Contact' },
     langSwitch: { label: 'TR', href: '/', aria: 'Türkçe\'ye geç' },
     hero: {
       greeting: 'Hi, I\'m İsmail Ayberk.',
@@ -266,7 +254,7 @@ export const content = {
       hint: 'Scroll down, or click the marked objects in the room.',
       scroll: 'scroll',
       sceneLabel: 'A pixel-art workroom: Konya skyline in the window, a computer on the desk, a drone and a trophy on the shelf, a 3D printer in the corner.',
-      hotspots: { monitor: 'About', drone: 'Skills', trophy: 'Experience', printer: 'Projects' },
+      hotspots: { monitor: 'About', trophy: 'Experience', printer: 'Projects' },
     },
     about: {
       file: 'about.txt',
@@ -419,11 +407,6 @@ export const content = {
           tags: tags.iha,
         },
       ] satisfies Project[],
-    },
-    skills: {
-      file: 'inventory',
-      heading: 'Skills',
-      groups: { backend: 'Backend & Web', ai: 'AI', data: 'Data & Cloud', tools: 'DevOps & Hardware' },
     },
     beyond: {
       file: 'beyond-code/',

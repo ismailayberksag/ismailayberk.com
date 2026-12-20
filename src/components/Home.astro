@@ -1,20 +1,19 @@
 ---
 import Base from '../layouts/Base.astro';
 import Win from './Win.astro';
-import { content, profile, skills, type Lang } from '../i18n';
+import { content, profile, type Lang } from '../i18n';
 import { getLatestVideos } from '../lib/youtube';
 
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const c = content[lang];
-const sections = ['about', 'experience', 'projects', 'skills', 'beyond', 'contact'] as const;
+const sections = ['about', 'experience', 'projects', 'beyond', 'contact'] as const;
 // Baked in at build time so the section renders instantly; the browser refreshes it from /api/youtube.
 const videos = await getLatestVideos(3);
 const fmtDate = (iso: string) =>
   new Date(iso).toLocaleDateString(c.beyond.locale, { day: 'numeric', month: 'short', year: 'numeric' });
 const hotspots = [
   { key: 'monitor', href: '#about' },
-  { key: 'drone', href: '#skills' },
   { key: 'trophy', href: '#experience' },
   { key: 'printer', href: '#projects' },
   { key: 'tree', href: '/oyunlar' },
@@ -144,21 +143,6 @@ const home = lang === 'tr' ? '/' : '/en/';
             ))}
           </div>
           <p class="note">{c.projects.note}</p>
-        </Win>
-      </section>
-
-      <!-- SKILLS -->
-      <section id="skills" class="sec">
-        <Win title={c.skills.file}>
-          <h2>{c.skills.heading}</h2>
-          <div class="inv">
-            {skills.map((g) => (
-              <div class="inv-group">
-                <h3>{c.skills.groups[g.key]}</h3>
-                <ul>{g.items.map((s) => <li>{s}</li>)}</ul>
-              </div>
-            ))}
-          </div>
         </Win>
       </section>
 

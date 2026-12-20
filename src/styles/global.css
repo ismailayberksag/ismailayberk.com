@@ -228,18 +228,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 .card .tags { margin-top: auto; padding-top: 8px; }
 .note { margin: 26px 0 0; font-size: 14px; color: var(--muted); font-style: italic; }
 
-/* Skills (inventory) */
-.inv { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-.inv-group { border: 3px solid var(--ink); border-radius: 4px; background: #fbf5e9; padding: 14px; }
-.inv-group h3 { font-family: var(--pixel); font-weight: 600; font-size: 18px; margin-bottom: 12px; }
-.inv-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
-.inv-group li {
-  font-size: 14px; font-weight: 600; text-align: center; padding: 8px 6px;
-  background: var(--paper); border: 2px solid var(--ink); box-shadow: inset -3px -3px 0 var(--line);
-  transition: transform 0.1s, background 0.1s;
-}
-.inv-group li:hover { background: #fff4dc; transform: translateY(-2px); }
-
 /* Beyond code (YouTube + Instagram) */
 .beyond-intro { color: var(--ink-2); margin: -8px 0 22px; max-width: 62ch; }
 .beyond { display: grid; grid-template-columns: 1fr 260px; gap: 22px; align-items: stretch; }
@@ -320,7 +308,6 @@ ul, ol { margin: 0; padding: 0; list-style: none; }
 /* ---------- Responsive ---------- */
 @media (max-width: 860px) {
   .about, .projects { grid-template-columns: 1fr; }
-  .inv { grid-template-columns: 1fr; }
   .xp-item { grid-template-columns: 1fr; gap: 8px; }
   .xp-period { flex-direction: row; align-items: center; }
   .beyond { grid-template-columns: 1fr; }

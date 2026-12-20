@@ -15,7 +15,7 @@ npm run build    # çıktı: dist/
 | Dosya | Ne işe yarar |
 |---|---|
 | `src/i18n.ts` | **Tüm metinler (TR + EN)**, projeler, deneyim, yetenekler, linkler. İçerik değişikliği için sadece burayı düzenle. |
-| `src/components/Home.astro` | Sayfanın bölümleri (hero, hakkımda, deneyim, projeler, yetkinlikler, iletişim) |
+| `src/components/Home.astro` | Sayfanın bölümleri (hero, hakkımda, deneyim, projeler, kod dışında, iletişim) |
 | `src/layouts/Base.astro` | `<head>`: SEO, Open Graph, hreflang, JSON-LD |
 | `src/scripts/scene.ts` | Hero: piksel-art oda sahnesi ve monitöre zoom |
 | `src/scripts/pixel.ts` | Karakter sprite, renkler, proje küçük resimleri |
