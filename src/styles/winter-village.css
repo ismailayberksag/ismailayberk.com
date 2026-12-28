@@ -16,3 +16,12 @@ body:has(.winter-page) {
   z-index: -1;
   pointer-events: none;
 }
+
+.game-page-controls {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}

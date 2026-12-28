@@ -1,35 +1,13 @@
-import { EMOJIS, REACTION_LIMIT, STAGES, type Card, type RoomView } from '../lib/tombala/shared';
+import { CARD_COLORS, EMOJIS, REACTION_LIMIT, STAGES, type Card, type RoomView } from '../lib/tombala/shared';
 import { avatarCanvas, winterVillage } from './winter-art';
 import { winnerImage } from './tombala-podium';
+import { readyBurst, winFireworks } from './tombala-effects';
 
 const root = document.querySelector<HTMLElement>('#tombala')!;
 const find = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
 const form = find<HTMLFormElement>('[data-entry-form]');
 const entry = find('[data-entry]');
 const roomPanel = find('[data-room]');
-const music = root.querySelector<HTMLAudioElement>('[data-music-source]');
-const musicToggle = root.querySelector<HTMLButtonElement>('[data-music-toggle]');
-
-if (music && musicToggle) {
-  music.volume = 0.25;
-  const updateMusicButton = () => musicToggle.setAttribute('aria-pressed', String(!music.paused));
-  music.addEventListener('play', updateMusicButton);
-  music.addEventListener('pause', updateMusicButton);
-  musicToggle.addEventListener('click', async () => {
-    if (!music.paused) {
-      music.pause();
-      return;
-    }
-    if (!music.hasAttribute('src')) music.src = music.dataset.musicSource!;
-    try {
-      await music.play();
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'AbortError') return;
-      updateMusicButton();
-      notice('Müzik şu anda oynatılamıyor.', true);
-    }
-  });
-}
 const message = find('[data-message]');
 const startForm = find<HTMLFormElement>('[data-start-form]');
 const startButton = startForm.querySelector<HTMLButtonElement>('button[type=submit]')!;
@@ -141,9 +119,11 @@ async function request(action: string, input: Record<string, unknown> = {}) {
 function cardGrid(card: Card, game?: RoomView) {
   const grid = elem('span');
   grid.className = 'card-grid';
+  const color = CARD_COLORS.find(option => option.id === game?.cardColor);
+  if (color) grid.style.setProperty('--card-ink', color.ink);
   for (const value of card.rows.flat()) {
     const marked = !!game?.marks.includes(value);
-    const canMark = game && game.phase !== 'lobby' && value !== 0 && !marked;
+    const canMark = game && game.phase === 'playing' && value !== 0 && !marked;
     const cell = canMark ? elem('button', String(value)) : elem('span', value ? String(value) : undefined);
     if (!value) cell.className = 'blank';
     if (marked) { cell.className = 'marked'; cell.setAttribute('aria-label', value + ' kapalı'); }
@@ -162,6 +142,7 @@ function renderPlayers(current: RoomView) {
   refreshPart('players', [current.players, current.hostId, current.phase], () => {
     const villagers = current.players.map(player => {
       const item = elem('li');
+      item.dataset.player = player.id;
       item.classList.toggle('offline', !player.online);
       if (current.phase === 'lobby') item.dataset.ready = String(player.online && player.ready);
       const title = player.id === current.hostId ? ' · Moderatör' : '';
@@ -205,13 +186,18 @@ function renderBoard(current: RoomView) {
   refreshPart('stage-winners', current.winners, () => {
     find('[data-stage-winners]').replaceChildren(...current.winners.flatMap((winners, index) =>
       winners.length ? [elem('li', STAGES[index] + ' ' + winners.map(person => person.name).join(', '))] : []));
-    const winners = current.winners[2];
-    setText('[data-winner-label]', winners.length > 1 ? 'Kazananlar' : 'Kazanan');
-    find('[data-winners]').replaceChildren(...winners.map(winner => {
-      const name = elem('li');
-      name.append(avatarCanvas(winner.avatar), elem('span', winner.name));
-      return name;
-    }));
+    setText('[data-winner-label]', current.winners[2].length > 1 ? 'Kazananlar' : 'Kazanan');
+    current.winners.forEach((winners, stage) => {
+      const list = find('[data-winner-stage="' + stage + '"]');
+      list.hidden = !winners.length;
+      list.replaceChildren(...winners.map(winner => {
+        const name = elem('li');
+        name.append(avatarCanvas(winner.avatar), elem('span', winner.name));
+        return name;
+      }));
+      const unclaimed = root.querySelector<HTMLElement>('[data-unclaimed-stage="' + stage + '"]');
+      if (unclaimed) unclaimed.hidden = winners.length > 0;
+    });
   });
 }
 
@@ -223,6 +209,17 @@ function showEvents(current: RoomView) {
   }
   for (const event of current.events) {
     if (event.id <= lastEvent) continue;
+    if (event.kind === 'ready') {
+      if (current.phase === 'lobby') {
+        const avatar = Array.from(villagersLayer.children).find(item => (item as HTMLElement).dataset.player === event.player.id);
+        if (avatar) readyBurst(avatar);
+      }
+      continue;
+    }
+    if (event.kind === 'claim' || STAGES.some(stage => stage === event.label)) {
+      setText('[data-announcement]', event.player.name + ' · ' + event.label);
+      winFireworks(find('[data-floats]'), event.label === STAGES[2]);
+    }
     const float = elem('div');
     const emoji = EMOJIS.some(option => option.key === event.label);
     float.className = 'winter-float';
@@ -255,11 +252,15 @@ function render(current: RoomView) {
   const moderator = current.players.find(player => player.id === current.hostId)!;
   const hostStatus = current.hostOnline ? 'Moderatör ' + moderator.name + '.'
     : 'Moderatörün bağlantısı kesildi. Dönmezse yetki devredilecek.';
-  setText('[data-room-note]', hostStatus + (lobby ? ' Bağlı herkes kartını seçip hazır olduğunda tur başlayabilir.' : ''));
+  setText('[data-room-note]', hostStatus + (lobby ? ' Bağlı herkes kartını ve rengini seçip hazır olduğunda tur başlayabilir.' : ''));
   find('[data-host-tools]').hidden = !host || !candidates;
 
   find('[data-lobby-actions]').hidden = !lobby;
-  button('ready').disabled = !current.card;
+  find('[data-card-colors]').hidden = !lobby || !current.card;
+  root.querySelectorAll<HTMLButtonElement>('[data-action="color"]').forEach(control => {
+    control.setAttribute('aria-pressed', String(control.dataset.value === current.cardColor));
+  });
+  button('ready').disabled = !current.card || !current.cardColor;
   button('ready').setAttribute('aria-pressed', String(me.ready));
   startForm.hidden = !host || !lobby;
   refreshPart('team-name', [current.code, current.round, current.hostId], () => {
@@ -271,11 +272,24 @@ function render(current: RoomView) {
   find('[data-card-label]').hidden = !current.card;
   setText('[data-card-id]', String(current.card?.id ?? ''));
   setText('[data-card-note]', lobby
-    ? (current.card ? 'Tur başlamadan kartını değiştirebilirsin.' : 'Havuzdan bir kart seç veya rastgele kart al.')
+    ? (current.card ? 'Kartının rengini seçip hazır ol.' : 'Havuzdan bir kart seç veya rastgele kart al.')
     : !current.card ? 'Bu turu izliyorsun. Yeni turda kart seçebilirsin.'
-    : 'Çekilen sayıları dokunarak kapat.');
-  refreshPart('personal', [current.card, current.marks, lobby], () => {
+    : current.phase === 'results' ? 'Tur tamamlandı.'
+    : 'Çekilen sayıları kapat. Bir satır tamamlandığında ilan düğmesini kullan.');
+  refreshPart('personal', [current.card, current.marks, current.phase, current.cardColor], () => {
     find('[data-card]').replaceChildren(...(current.card ? [cardGrid(current.card, current)] : []));
+  });
+  const claims = find('[data-claims]');
+  claims.hidden = !current.claims.length;
+  refreshPart('claims', current.claims, () => {
+    claims.replaceChildren(...current.claims.map(stage => {
+      const control = elem('button', STAGES[stage].replace('!', ' ilan et'));
+      control.type = 'button';
+      control.className = 'btn';
+      control.dataset.action = 'claim';
+      control.dataset.value = String(stage);
+      return control;
+    }));
   });
   refreshPart('pool', [browsing, current.round, current.pool], () => {
     pool.replaceChildren();
@@ -372,7 +386,7 @@ async function act(action: string, input: Record<string, unknown> = {}, control?
   const round = room.round;
   if (control) control.disabled = true;
   try {
-    await syncing;
+    if (action !== 'claim') await syncing;
     if (!room) return;
     notice();
     await request(action, { ...input, round });
@@ -444,6 +458,8 @@ root.addEventListener('click', async event => {
       break;
     case 'random': await act('card', { cardId: null }, control); break;
     case 'pick': await act('card', { cardId: Number(value) }, control); break;
+    case 'color': await act(action, { color: value }, control); break;
+    case 'claim': await act(action, { stage: Number(value) }, control); break;
     case 'ready': await act('ready', { ready: !room.players.find(p => p.id === room!.me)!.ready }, control); break;
     case 'draw': await act(action, { expected: room.drawn.length }, control); break;
     case 'mark': {

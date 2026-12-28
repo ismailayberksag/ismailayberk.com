@@ -1,5 +1,5 @@
 import { createHash, randomInt, randomUUID } from 'node:crypto';
-import { EMOJIS, STAGES, AVATARS, REACTION_LIMIT, REACTION_WINDOW, type RoomView, type Winner } from './shared.ts';
+import { EMOJIS, STAGES, AVATARS, CARD_COLORS, REACTION_LIMIT, REACTION_WINDOW, type RoomView, type Winner, type CardColor } from './shared.ts';
 
 export const LEASE = 9_000;
 export const TRANSFER_AFTER = 30_000;
@@ -56,6 +56,7 @@ export interface Player extends Winner {
   seen: number;
   ready: boolean;
   cardId: number | null;
+  cardColor?: CardColor | null;
   marks: number[];
   reactionTimes?: number[];
 }
@@ -72,7 +73,6 @@ export interface Room {
   drawn: number[];
   drawnAt: number;
   winners: RoomView['winners'];
-  winnerDraws?: (number | null)[];
   events: RoomView['events'];
   eventId: number;
 }
@@ -89,7 +89,7 @@ function newPlayer(credential: string, input: Record<string, unknown>, now: numb
   const avatar = AVATARS.find((_, index) => index === input.avatar);
   if (!avatar) throw new GameError('Bir avatar seç.', 400);
   return { id: randomUUID(), credential, name, avatar: Number(input.avatar), seen: now,
-    ready: false, cardId: null, marks: [] };
+    ready: false, cardId: null, cardColor: null, marks: [] };
 }
 
 export function createRoom(code: string, credential: string, input: Record<string, unknown>, now: number): Room {
@@ -98,9 +98,9 @@ export function createRoom(code: string, credential: string, input: Record<strin
     players: [player], cards: makeCards(), drawn: [], drawnAt: 0, winners: [[], [], []], events: [], eventId: 0 };
 }
 
-function emit(room: Room, player: Winner, label: string, now: number) {
+function emit(room: Room, player: Winner, label: string, now: number, kind?: RoomView['events'][number]['kind']) {
   room.events = room.events.filter(e => e.at > now - 45_000).slice(-119);
-  room.events.push({ player, label, at: now, id: ++room.eventId });
+  room.events.push({ player, label, at: now, id: ++room.eventId, ...(kind ? { kind } : {}) });
 }
 
 function draw(room: Room, now: number) {
@@ -109,21 +109,13 @@ function draw(room: Room, now: number) {
   room.drawnAt = now;
 }
 
-function awardMarkedRows(room: Room, player: Player, card: Room['cards'][number], now: number) {
+function claimableStages(room: Room, player: Player) {
+  if (room.phase !== 'playing') return [];
+  const card = room.cards.find(c => c.id === player.cardId);
+  if (!card) return [];
   const marks = new Set(player.marks);
   const completedRows = card.rows.filter(row => row.every(number => number === 0 || marks.has(number))).length;
-  const winnerDraws = room.winnerDraws ??= [null, null, null];
-  const drawCount = room.drawn.length;
-  room.winners.forEach((winners, index) => {
-    if (completedRows <= index || winners.some(winner => winner.id === player.id)) return;
-    // A tie requires each player to finish marking before the next stone is drawn.
-    if (winners.length && winnerDraws[index] !== drawCount) return;
-    winnerDraws[index] = drawCount;
-    const winner = identity(player);
-    winners.push(winner);
-    emit(room, winner, STAGES[index], now);
-  });
-  if (room.winners[2].length) room.phase = 'results';
+  return room.winners.flatMap((winners, stage) => !winners.length && completedRows > stage ? [stage] : []);
 }
 
 export function applyAction(room: Room, credential: string, input: Record<string, unknown>, now: number) {
@@ -169,23 +161,36 @@ export function applyAction(room: Room, credential: string, input: Record<string
         : available.find(c => c.id === input.cardId);
       if (!card) throw new GameError('Bu kart artık boş değil. Başka bir kart seç.');
       player.cardId = card.id;
+      player.cardColor = null;
+      player.ready = false;
+      break;
+    }
+    case 'color': {
+      if (room.phase !== 'lobby' || !player.cardId) throw new GameError('Önce bir kart seç.');
+      const color = CARD_COLORS.find(option => option.id === input.color);
+      if (!color) throw new GameError('Bir kart rengi seç.', 400);
+      if (player.cardColor === color.id) return { player, changed };
+      player.cardColor = color.id;
       player.ready = false;
       break;
     }
     case 'ready':
       if (room.phase !== 'lobby' || !player.cardId || typeof input.ready !== 'boolean') throw new GameError('Önce bir kart seç.');
+      if (input.ready && !player.cardColor) throw new GameError('Önce kartının rengini seç.');
+      if (player.ready === input.ready) return { player, changed };
       player.ready = input.ready;
+      if (player.ready) emit(room, identity(player), 'Hazır', now, 'ready');
       break;
     case 'start': {
       const present = room.players.filter(p => alive(p, now));
-      if (room.phase !== 'lobby' || !present.every(p => p.ready && p.cardId)) throw new GameError('Bağlı herkes kart seçip hazır olmalı.');
+      if (room.phase !== 'lobby' || !present.every(p => p.ready && p.cardId && p.cardColor)) throw new GameError('Bağlı herkes kartını ve rengini seçip hazır olmalı.');
       const teamName = typeof input.teamName === 'string' ? input.teamName.trim().replace(/\s+/g, ' ') : '';
       if (!teamName || [...teamName].length > 32 || /[\p{C}]/u.test(teamName)) {
         throw new GameError('1-32 karakterlik bir ekip adı yaz.', 400);
       }
       room.teamName = teamName;
       for (const p of room.players) {
-        if (!present.includes(p)) { p.cardId = null; p.ready = false; }
+        if (!present.includes(p)) { p.cardId = null; p.cardColor = null; p.ready = false; }
       }
       room.phase = 'playing';
       break;
@@ -200,11 +205,25 @@ export function applyAction(room: Room, credential: string, input: Record<string
     case 'mark': {
       const number = Number(input.number);
       const card = room.cards.find(c => c.id === player.cardId);
-      if (room.phase === 'lobby' || !room.drawn.includes(number)
+      if (room.phase !== 'playing' || !room.drawn.includes(number)
         || !card?.rows.some(row => row.includes(number))) throw new GameError('Bu sayı kapatılamaz.');
       if (player.marks.includes(number)) return { player, changed };
       player.marks.push(number);
-      awardMarkedRows(room, player, card, now);
+      break;
+    }
+    case 'claim': {
+      const stage = input.stage;
+      if (typeof stage !== 'number' || !Number.isInteger(stage) || stage < 0 || stage >= STAGES.length) {
+        throw new GameError('Geçerli bir ilan seç.', 400);
+      }
+      const winners = room.winners[stage];
+      if (winners.some(winner => winner.id === player.id)) return { player, changed };
+      if (winners.length) throw new GameError('Bu ilanı başka bir oyuncu senden önce yaptı.');
+      if (!claimableStages(room, player).includes(stage)) throw new GameError('Bu ilanı şu anda yapamazsın.');
+      const winner = identity(player);
+      winners.push(winner);
+      emit(room, winner, STAGES[stage], now, 'claim');
+      if (stage === STAGES.length - 1) room.phase = 'results';
       break;
     }
     case 'emoji': {
@@ -229,8 +248,7 @@ export function applyAction(room: Room, credential: string, input: Record<string
       room.cards = makeCards();
       room.drawn = [];
       room.winners = [[], [], []];
-      room.winnerDraws = [null, null, null];
-      for (const p of room.players) { p.cardId = null; p.ready = false; p.marks = []; }
+      for (const p of room.players) { p.cardId = null; p.cardColor = null; p.ready = false; p.marks = []; }
       break;
     default:
       throw new GameError('Geçersiz işlem.', 400);
@@ -248,8 +266,9 @@ export function view(room: Room, player: Player, now: number, includePool: boole
   return {
     code: room.code, revision: room.revision, round: room.round, teamName: room.teamName ?? (room.phase === 'lobby' ? '' : 'Tombala Ekibi'), phase: room.phase,
     hostId: room.hostId, hostOnline: room.players.some(p => p.id === room.hostId && alive(p, now)),
-    players: room.players.map(p => ({ ...identity(p), online: alive(p, now), ready: p.ready, hasCard: p.cardId !== null })),
-    me: player.id, card, marks: player.marks,
+    players: room.players.map(p => ({ ...identity(p), online: alive(p, now), ready: p.ready && (room.phase !== 'lobby' || !!p.cardColor), hasCard: p.cardId !== null })),
+    me: player.id, card, marks: player.marks, cardColor: player.cardColor ?? null,
+    claims: claimableStages(room, player),
     pool: includePool && room.phase === 'lobby' ? room.cards.filter(c => !room.players.some(p => p.cardId === c.id)) : null,
     drawn: room.drawn, winners: room.winners, events: room.events.filter(e => e.at > now - 12_000),
     eventId: room.eventId,

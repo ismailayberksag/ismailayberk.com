@@ -65,6 +65,8 @@ test('host draw retries are idempotent and every stone is unique, with card mark
   run('host', 'card', { cardId: 3 });
   assert.equal(host.cardId, 3);
   run('Dost', 'card', { cardId: 1 });
+  run('host', 'color', { color: 'ruby' });
+  run('Dost', 'color', { color: 'pine' });
   run('host', 'ready', { ready: true });
   run('Dost', 'ready', { ready: true });
   run('host', 'start', { teamName: 'Kar Ekibi' });
@@ -96,57 +98,89 @@ test('host draw retries are idempotent and every stone is unique, with card mark
   assert.doesNotMatch(JSON.stringify(display), /credential/);
 });
 
-test('only manual marks award cinko and Tombala, with ties on the same draw', () => {
-  const { room, run, join, now } = setup();
-  const other = join('Birlikte');
-  room.players[0].cardId = 1;
-  other.cardId = 2;
-  room.phase = 'playing';
-  const firstTwoRows = [[1, 2, 3, 4, 5], [6, 7, 8, 9, 10]];
-  room.cards = [
-    { id: 1, rows: [...firstTwoRows, [11, 12, 13, 14, 90]] },
-    { id: 2, rows: [...firstTwoRows, [11, 16, 17, 18, 90]] },
-  ];
-  room.drawn = Array.from({ length: 89 }, (_, i) => i + 1);
-  const mark = (credential, numbers, at = now) => {
-    for (const number of numbers) run(credential, 'mark', { number }, at);
-  };
-  mark('host', firstTwoRows[0].slice(0, 4));
-  assert.deepEqual(room.winners, [[], [], []]);
-  mark('host', [5]);
-  assert.equal(room.winners[0][0].name, 'Ayberk');
-  assert.deepEqual(room.winners[1], []);
-  mark('host', firstTwoRows[1]);
-  assert.equal(room.winners[1][0].name, 'Ayberk');
-  mark('host', [11, 12, 13, 14]);
-  assert.throws(() => mark('host', [90]), { status: 409 });
-  run('host', 'draw', { expected: 89 }, now);
-  assert.equal(room.phase, 'playing');
-  assert.deepEqual(room.winners[2], []);
-  assert.equal(view(room, other, now, false).marks.length, 0);
+test('a card color is required before ready and only the transition into ready emits a burst', () => {
+  const { room, run, now } = setup();
+  const host = room.players[0];
+  run('host', 'card', { cardId: null });
+  assert.equal(view(room, host, now, false).cardColor, null);
+  assert.throws(() => run('host', 'ready', { ready: true }), { status: 409 });
+  assert.throws(() => run('host', 'color', { color: 'invalid' }), { status: 400 });
+  run('host', 'color', { color: 'ruby' });
+  assert.equal(view(room, host, now, false).cardColor, 'ruby');
+  run('host', 'ready', { ready: true });
+  run('host', 'ready', { ready: true });
+  assert.deepEqual(room.events.map(event => event.kind), ['ready']);
+  run('host', 'color', { color: 'blue' });
+  assert.equal(host.ready, false);
+  run('host', 'ready', { ready: true });
+  const nextCard = room.cards.find(card => card.id !== host.cardId);
+  run('host', 'card', { cardId: nextCard.id });
+  assert.equal(host.cardColor, null);
+  assert.equal(host.ready, false);
+});
 
-  mark('Birlikte', [...firstTwoRows.flat(), 11, 16, 17, 18, 90], now + 100);
+function claimSetup(now = 100_000) {
+  const game = setup(now);
+  const { room, join } = game;
+  room.players[0].cardId = 1;
+  join('guest').cardId = 2;
+  room.phase = 'playing';
+  room.cards = [
+    { id: 1, rows: [[1, 2, 3, 4, 5, 0], [6, 7, 8, 9, 10], [11, 12, 13, 14, 15]] },
+    { id: 2, rows: [[1, 2, 3, 4, 5, 0], [6, 7, 8, 9, 10], [11, 12, 13, 14, 16]] },
+  ];
+  room.drawn = Array.from({ length: 16 }, (_, i) => i + 1);
+  return game;
+}
+
+test('marks unlock claim buttons and only an explicit valid Tombala claim ends the round', () => {
+  const { room, run, now } = claimSetup();
+  const host = room.players[0];
+  assert.throws(() => run('host', 'claim', { stage: 0 }), { status: 409 });
+  for (const number of [1, 2, 3, 4, 5]) run('host', 'mark', { number });
+  assert.deepEqual(view(room, host, now, false).claims, [0]);
+  assert.deepEqual(room.winners, [[], [], []]);
+  assert.throws(() => run('host', 'claim', { stage: 1 }), { status: 409 });
+  run('host', 'claim', { stage: 0 });
+  run('host', 'claim', { stage: 0 });
+  assert.equal(room.events.length, 1);
+  for (let number = 6; number <= 15; number++) run('host', 'mark', { number });
+  assert.deepEqual(view(room, host, now, false).claims, [1, 2]);
+  assert.equal(room.phase, 'playing');
+  run('host', 'claim', { stage: 1 });
+  run('host', 'claim', { stage: 2 });
   assert.equal(room.phase, 'results');
-  assert.deepEqual(room.winners[2].map(p => p.name), ['Birlikte']);
-  mark('host', [90], now + 150);
-  mark('host', [90], now + 150);
-  assert.deepEqual(room.winners.map(group => group.map(p => p.name)), [
-    ['Ayberk'], ['Ayberk'], ['Birlikte', 'Ayberk'],
-  ]);
-  run('host', 'draw', { expected: 89 }, now + 600);
-  assert.equal(room.drawn.length, 90);
-  assert.equal(room.events.length, 4);
-  const newcomer = join('İzleyici', now + 800);
-  assert.equal(newcomer.cardId, null);
-  run('İzleyici', 'emoji', { emoji: EMOJIS[0].key }, now + 900);
-  assert.equal(room.events.at(-1).player.id, newcomer.id);
-  run('host', 'next', {}, now + 1000);
+  assert.deepEqual(room.winners.map(winners => winners.length), [1, 1, 1]);
+  assert.equal(room.events.filter(event => event.kind === 'claim').length, 3);
+  assert.throws(() => run('guest', 'mark', { number: 1 }), { status: 409 });
+  run('host', 'next');
   assert.equal(room.round, 2);
-  assert.deepEqual(room.winnerDraws, [null, null, null]);
-  assert.equal(room.players.length, 3);
-  assert.equal(room.cards.length, 40);
-  assert.ok(room.players.every(player => player.cardId === null && !player.ready && player.marks.length === 0));
-  assert.throws(() => run('host', 'draw', { round: 1, expected: 0 }), { status: 409 });
+  assert.ok(room.players.every(player => player.cardId === null && player.cardColor === null &&
+    !player.ready && player.marks.length === 0));
+});
+
+test('simultaneous valid claims award each stage to a single winner', async () => {
+  const { room, run } = claimSetup(Date.now());
+  for (const player of room.players) {
+    const card = room.cards.find(c => c.id === player.cardId);
+    for (const number of card.rows.flat().filter(Boolean)) run(player.credential, 'mark', { number });
+  }
+  const store = memoryStore();
+  await store.write(room.code, null, room);
+  const claim = (credential, stage) => updateRoom(store, room.code, (previous, now) => {
+    const { player, changed } = applyAction(previous, credential, { action: 'claim', round: 1, stage }, now);
+    return { save: changed ? previous : undefined, result: player.id };
+  });
+  for (const stage of [0, 1, 2]) {
+    const race = await Promise.allSettled([claim('host', stage), claim('guest', stage)]);
+    assert.equal(race.filter(result => result.status === 'fulfilled').length, 1);
+    assert.equal(race.find(result => result.status === 'rejected').reason.status, 409);
+    const saved = JSON.parse(await store.read(room.code));
+    assert.deepEqual(saved.winners[stage].map(winner => winner.id), [race.find(result => result.status === 'fulfilled').value]);
+  }
+  const saved = JSON.parse(await store.read(room.code));
+  assert.equal(saved.phase, 'results');
+  assert.equal(saved.events.length, 3);
 });
 
 test('moderator grace period, reconnection, join order, voluntary transfer and empty-room expiry', () => {
@@ -202,6 +236,8 @@ test('the moderator names the team before starting and after a new round can kee
 
   run('host', 'card', { cardId: 1 });
   run('Dost', 'card', { cardId: 2 });
+  run('host', 'color', { color: 'blue' });
+  run('Dost', 'color', { color: 'teal' });
   run('host', 'ready', { ready: true });
   run('host', 'ready', { ready: false });
   assert.equal(view(room, guest, now, false).players[0].ready, false);
