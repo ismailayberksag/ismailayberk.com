@@ -1,0 +1,30 @@
+<dialog class="game-intro" data-game-intro aria-labelledby="game-intro-title" aria-describedby="game-intro-description">
+  <h2 id="game-intro-title">Nasıl oynanır?</h2>
+  <p id="game-intro-description"><slot /></p>
+  <form method="dialog">
+    <button type="submit" class="btn" autofocus>Anladım</button>
+  </form>
+</dialog>
+
+<script>
+  const intro = document.querySelector<HTMLDialogElement>('[data-game-intro]');
+  intro?.addEventListener('cancel', event => event.preventDefault());
+  intro?.showModal();
+</script>
+
+<style>
+  .game-intro {
+  width: min(380px, calc(100% - 28px));
+  max-height: calc(100% - 28px);
+  padding: clamp(16px, 4vw, 22px);
+  border: 3px solid var(--ink);
+  box-shadow: 4px 5px 0 var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  }
+
+  .game-intro::backdrop { background: rgb(19 32 50 / 64%); }
+  .game-intro h2 { margin: 0 0 8px; font: 700 25px/1.15 var(--pixel); }
+  .game-intro p { margin: 0 0 14px; line-height: 1.45; }
+  .game-intro form { display: flex; justify-content: flex-end; }
+</style>

@@ -1,4 +1,16 @@
 export const STAGES = ['1. Çinko!', '2. Çinko!', 'Tombala!'] as const;
+export const CARD_COLORS = [
+  { id: 'ruby', label: 'Yakut', ink: '#942c46' },
+  { id: 'amber', label: 'Kehribar', ink: '#874420' },
+  { id: 'gold', label: 'Altın', ink: '#73520f' },
+  { id: 'pine', label: 'Çam', ink: '#286652' },
+  { id: 'teal', label: 'Turkuaz', ink: '#21646e' },
+  { id: 'blue', label: 'Lacivert', ink: '#354d8d' },
+  { id: 'plum', label: 'Mor', ink: '#654388' },
+  { id: 'rose', label: 'Gül', ink: '#92345e' },
+] as const;
+export type CardColor = (typeof CARD_COLORS)[number]['id'];
+
 export const AVATARS = [
   { name: 'Çam', coat: '#2b856b', hat: '#d74754', skin: '#f4b47e' },
   { name: 'Kutup', coat: '#5269a6', hat: '#91d3ec', skin: '#b97054' },
@@ -37,10 +49,12 @@ export interface RoomView {
   me: string;
   card: Card | null;
   marks: number[];
+  cardColor: CardColor | null;
+  claims: number[];
   pool: Card[] | null;
   drawn: number[];
   winners: [Winner[], Winner[], Winner[]];
-  events: Array<{ id: number; at: number; player: Winner; label: string }>;
+  events: Array<{ id: number; at: number; player: Winner; label: string; kind?: 'ready' | 'claim' }>;
   eventId: number;
   reactionWaitMs: number;
 }

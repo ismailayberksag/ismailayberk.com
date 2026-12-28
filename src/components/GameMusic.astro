@@ -1,0 +1,88 @@
+---
+const musicUrl = Object.values(import.meta.glob<string>('../assets/tombala-music.mp3', {
+  eager: true,
+  import: 'default',
+  query: '?url&no-inline',
+}))[0];
+---
+{musicUrl && (
+  <details class="game-music" data-game-music>
+    <summary class="btn btn-light game-music-menu">
+      <span aria-hidden="true">♫</span> Müzik
+    </summary>
+    <div class="game-music-panel" role="group" aria-label="Müzik ayarları">
+      <button class="btn btn-light game-music-toggle" type="button" aria-label="Arka plan müziği"
+        aria-pressed="false" data-game-music-toggle>Müziği aç</button>
+      <label class="game-music-volume">
+        <span>Ses</span>
+        <input type="range" min="0" max="100" value="25" data-game-music-volume />
+        <output data-game-music-level aria-hidden="true">25%</output>
+      </label>
+      <span class="game-music-status" data-game-music-status role="status" hidden></span>
+    </div>
+    <audio data-game-music-source={musicUrl} preload="none" loop></audio>
+  </details>
+)}
+
+<script>
+  import '../scripts/game-music';
+</script>
+
+<style>
+  .game-music-menu {
+    min-height: 34px;
+    padding: 4px 8px;
+    font-size: 13px;
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .game-music-menu::-webkit-details-marker { display: none; }
+  .game-music-menu span { font: 700 17px/1 system-ui, sans-serif; }
+
+  .game-music[data-playing] .game-music-menu,
+  .game-music-toggle[aria-pressed="true"] { background: #b9e7c7; }
+
+  .game-music-panel {
+    position: absolute;
+    inset: calc(100% + 7px) auto auto 0;
+    z-index: 1;
+    display: grid;
+    gap: 8px;
+    width: min(196px, calc(100vw - 24px));
+    padding: 9px;
+    border: 2px solid var(--ink);
+    box-shadow: 2px 3px 0 var(--ink);
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .game-music .game-music-toggle {
+    min-height: 34px;
+    padding: 4px 8px;
+    justify-content: center;
+    font-size: 13px;
+  }
+
+  .game-music .game-music-volume {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 4ch;
+    align-items: center;
+    gap: 6px;
+    font: 700 12px/1 system-ui, sans-serif;
+  }
+
+  .game-music-volume output { text-align: right; font-variant-numeric: tabular-nums; }
+  .game-music-volume input[type="range"] {
+    width: 100%;
+    min-height: 24px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    accent-color: #286652;
+    cursor: pointer;
+  }
+
+  .game-music-status { font: 600 13px/1.3 system-ui, sans-serif; }
+</style>

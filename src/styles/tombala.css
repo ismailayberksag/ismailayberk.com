@@ -67,7 +67,8 @@
   padding: 0 8px 3px;
   justify-items: center;
 }
-.village-players li { min-width: 0; display: grid; justify-items: center; align-content: end; }
+.village-players li { position: relative; min-width: 0; display: grid; justify-items: center; align-content: end; }
+.village-players li > :is(b, canvas) { position: relative; z-index: 1; }
 .village-players li.offline .villager { opacity: .56; }
 .village-players [data-ready="true"] b,
 .ready-button[aria-pressed="true"] { background: var(--ready-green); }
@@ -154,8 +155,7 @@
 }
 .winter-dock:not(:has(> :not([hidden]))) { display: none; }
 .reaction-buttons { display: flex; min-width: 0; gap: 2px; }
-.reaction-buttons button,
-.music-toggle {
+.reaction-buttons button {
   display: grid;
   place-items: center;
   min-width: 0;
@@ -167,19 +167,41 @@
   cursor: pointer;
   font: clamp(16px, 4.5vw, 22px)/1 "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", sans-serif;
 }
-.music-toggle {
-  flex: 0 0 34px;
-  border-color: var(--ink);
-  background: #f7e5bc;
-  color: var(--ink);
-  font: 700 24px/1 system-ui, sans-serif;
-}
-.music-toggle[aria-pressed="true"] { background: var(--ready-green); }
 .reaction-buttons button:hover, .reaction-buttons button:focus-visible {
   border-color: var(--ink);
   background: #f7e5bc;
 }
 .winter-note { margin: 0 0 12px; color: var(--ink-2); }
+.card-and-claims { display: grid; gap: 10px; }
+.card-and-claims > [data-card] { min-width: 0; }
+.card-and-claims:has(.card-claims:not([hidden])) {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+}
+.card-claims { display: grid; gap: 7px; }
+.card-claims .btn { padding-inline: 7px; font-size: 14px; }
+
+.card-colors { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.card-colors legend { margin-bottom: 5px; font-weight: 700; }
+.card-colors > div { display: flex; flex-wrap: wrap; gap: 6px; }
+.card-colors button {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 2px solid var(--ink);
+  background: var(--swatch);
+  color: #fff;
+  cursor: pointer;
+  font: 700 18px/1 system-ui, sans-serif;
+}
+.card-colors button[aria-pressed="true"]::before { content: '✓'; }
+.card-colors button[aria-pressed="true"] { outline: 2px solid var(--ink); outline-offset: 1px; }
+
+@media (max-width: 560px) {
+  .card-and-claims:has(.card-claims:not([hidden])) { grid-template-columns: minmax(0, 1fr); }
+  .card-claims { display: flex; flex-wrap: wrap; }
+}
+
 .card-grid {
   display: grid;
   grid-template-columns: repeat(9, minmax(0, 1fr));
@@ -194,12 +216,12 @@
   min-height: 36px;
   padding: 0;
   border: 0;
-  background: #fcf1dc;
+  background: color-mix(in srgb, var(--card-ink, #f1d69d) 15%, #fff9eb);
   font: 700 clamp(16px, 2.7vw, 24px)/1 var(--winter-numbers);
   color: var(--ink);
 }
-.card-grid > .blank { background: #dbb6a3; }
-.card-grid > .marked { background: var(--winter-green); color: #fff7df; }
+.card-grid > .blank { background: color-mix(in srgb, var(--card-ink, #ac7866) 42%, #fff1dc); }
+.card-grid > .marked { background: var(--card-ink, var(--winter-green)); color: #fff7df; }
 .card-grid > button { cursor: pointer; }
 .personal-panel .winter-actions { margin-top: 14px; }
 .team-start { padding-top: 12px; border-top: 1px solid #cab8a5; }
@@ -220,17 +242,48 @@
 .winter-number { font-family: var(--winter-numbers); }
 .card-grid, .stone-board, .stone-history, .last-stone strong, .winter-number { font-variant-numeric: tabular-nums; }
 .stage-winners li { margin-top: 4px; font-size: 14px; overflow-wrap: anywhere; }
+.winner-podium {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(8px, 2vw, 16px);
+  width: min(100%, 620px);
+  margin: 0 auto 16px;
+}
+
 .winner-card {
-  margin-bottom: 16px;
-  padding: 12px;
+  min-width: 0;
+  padding: clamp(9px, 2.5vw, 16px);
   border: 2px solid var(--ink);
-  background: #ffe5a5;
   text-align: center;
 }
-.winner-card h3 { font: 700 22px var(--pixel); }
-.winner-card ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 20px; margin-top: 10px; }
-.winner-card li { display: grid; justify-items: center; min-width: 0; overflow-wrap: anywhere; }
+
+.winner-card-main {
+  grid-column: 1 / -1;
+  justify-self: center;
+  width: min(100%, 390px);
+  padding-block: clamp(17px, 4vw, 26px);
+  background: #ffe5a5;
+  box-shadow: 3px 4px 0 var(--ink);
+}
+.winner-card-first { background: #d5e3ec; }
+.winner-card-second { background: #ecd4c7; }
+
+.winner-card h3 { font: 700 clamp(18px, 4vw, 22px) var(--pixel); }
+.winner-card-main h3 { font-size: clamp(26px, 6vw, 34px); }
+.winner-card ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 16px;
+  padding: 0;
+  margin: 8px 0 0;
+}
+.winner-card li { display: grid; justify-items: center; gap: 4px; min-width: 0; overflow-wrap: anywhere; }
 .winner-card li span { max-width: 100%; font-weight: 700; }
+.winner-card-main li span { font-size: clamp(18px, 4vw, 23px); }
+.winner-card-main .villager { width: 64px; height: 84px; }
+.winner-card p { margin: 8px 0 0; font-size: 14px; }
+
 .winter-floats { position: fixed; pointer-events: none; inset: 0; z-index: 30; overflow: hidden; }
 .winter-float {
   position: absolute; bottom: calc(58px + env(safe-area-inset-bottom)); left: var(--lane); max-width: 42vw;
@@ -258,4 +311,32 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .winter-float { bottom: 65px; }
+}
+
+.tombala-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.tombala-burst {
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 12px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+.tombala-burst i {
+  position: absolute;
+  animation: tombala-confetti var(--duration) ease-out var(--delay) both;
+}
+@keyframes tombala-confetti {
+  0% { opacity: 0; transform: translate(0, 0); }
+  8% { opacity: 1; }
+  55% { opacity: 1; transform: translate(var(--dx), var(--dy)) rotate(var(--spin)); }
+  100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + var(--fall))) rotate(var(--spin)); }
 }

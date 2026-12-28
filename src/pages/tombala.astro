@@ -1,14 +1,10 @@
 ---
 import Base from '../layouts/Base.astro';
-import { AVATARS, EMOJIS } from '../lib/tombala/shared';
+import GameIntro from '../components/GameIntro.astro';
+import GameMusic from '../components/GameMusic.astro';
+import { AVATARS, CARD_COLORS, EMOJIS } from '../lib/tombala/shared';
 import '../styles/winter-village.css';
 import '../styles/tombala.css';
-
-const musicUrl = Object.values(import.meta.glob<string>('../assets/tombala-music.mp3', {
-  eager: true,
-  import: 'default',
-  query: '?url&no-inline',
-}))[0];
 
 const page = {
   title: 'Tombala',
@@ -23,7 +19,10 @@ const page = {
     <ul class="village-players" data-villagers aria-label="Meydandaki oyuncular" hidden></ul>
 
     <header class="winter-header">
-      <a class="btn btn-light" href="/">← Çalışma odası</a>
+      <div class="game-page-controls">
+        <a class="btn btn-light" href="/oyunlar">← Oyunlar</a>
+        <GameMusic />
+      </div>
       <nav class="room-nav" data-room-nav aria-label="Oda kontrolleri" hidden>
         <div class="room-status">
           <strong data-room-title></strong>
@@ -81,7 +80,19 @@ const page = {
         <div class="winter-panel-title"><h2 id="card-title">Kartın</h2><span data-card-label hidden>Kart <span class="winter-number" data-card-id></span></span></div>
         <div class="winter-content">
           <p class="winter-note" data-card-note></p>
-          <div data-card></div>
+          <div class="card-and-claims">
+            <div data-card></div>
+            <div class="card-claims" data-claims hidden aria-label="İlanlar"></div>
+          </div>
+          <fieldset class="card-colors" data-card-colors hidden>
+            <legend>Kart rengi</legend>
+            <div>
+              {CARD_COLORS.map(color => (
+                <button type="button" data-action="color" data-value={color.id} aria-label={color.label}
+                  aria-pressed="false" title={color.label} style={`--swatch: ${color.ink}`}></button>
+              ))}
+            </div>
+          </fieldset>
           <div class="winter-actions" data-lobby-actions hidden>
             <button class="btn btn-light" data-action="random" type="button">Rastgele kart al</button>
             <button class="btn btn-light" data-action="pool" type="button" aria-controls="card-pool" aria-expanded="false">Boştaki kartlardan seç</button>
@@ -112,7 +123,22 @@ const page = {
       <section class="winter-panel results-panel" data-results hidden aria-labelledby="results-title">
         <div class="winter-panel-title"><h2 id="results-title" data-results-title></h2></div>
         <div class="winter-content">
-          <div class="winner-card"><h3 data-winner-label>Kazanan</h3><ul data-winners></ul></div>
+          <div class="winner-podium">
+            <section class="winner-card winner-card-main" aria-labelledby="tombala-winner-title">
+              <h3 id="tombala-winner-title" data-winner-label>Kazanan</h3>
+              <ul data-winner-stage="2"></ul>
+            </section>
+            <section class="winner-card winner-card-first" aria-labelledby="first-cinko-title">
+              <h3 id="first-cinko-title">1. Çinko</h3>
+              <ul data-winner-stage="0"></ul>
+              <p data-unclaimed-stage="0" hidden>İlan edilmedi</p>
+            </section>
+            <section class="winner-card winner-card-second" aria-labelledby="second-cinko-title">
+              <h3 id="second-cinko-title">2. Çinko</h3>
+              <ul data-winner-stage="1"></ul>
+              <p data-unclaimed-stage="1" hidden>İlan edilmedi</p>
+            </section>
+          </div>
           <div class="winter-actions">
             <button class="btn btn-light" data-action="png" type="button">Sonucu PNG indir</button>
             <button class="btn" data-action="next" type="button">Yeni tur</button>
@@ -122,10 +148,6 @@ const page = {
     </div>
 
     <div class="winter-dock">
-      {musicUrl && (
-        <button class="music-toggle" type="button" data-music-toggle aria-label="Arka plan müziği"
-          aria-pressed="false" title="Müziği aç veya kapat">♪</button>
-      )}
       <div class="reaction-buttons" data-reactions role="group" aria-label="Tepkiler" hidden>
         {EMOJIS.map(emoji => (
           <button type="button" title={emoji.label} aria-label={emoji.label}
@@ -133,9 +155,13 @@ const page = {
         ))}
       </div>
     </div>
-    {musicUrl && <audio data-music-source={musicUrl} preload="none" loop></audio>}
 
+    <p class="tombala-announcement" data-announcement role="status"></p>
     <div class="winter-floats" data-floats aria-hidden="true"></div>
+    <GameIntro>
+      Kartını ve rengini seçip hazır ol. Çekilen sayıları kartında kendin işaretle.
+      Bir satır, iki satır veya tüm kart tamamlandığında beliren düğmeye basarak ilanını yap. İlk ilan eden kazanır.
+    </GameIntro>
   </main>
   <script>import '../scripts/tombala';</script>
 </Base>
